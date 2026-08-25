@@ -210,6 +210,16 @@ module "bigquery" {
   depends_on = [google_project_service.required]
 }
 
+# The streaming job reads the watch-beacon stream. Granted on the one
+# subscription it consumes rather than project-wide: a pipeline that can pull
+# from every subscription in the project can drain queues it has no part in.
+resource "google_pubsub_subscription_iam_member" "dataflow_watch_events" {
+  project      = var.project_id
+  subscription = module.pubsub.subscription_ids["engagement-view-sub"]
+  role         = "roles/pubsub.subscriber"
+  member       = "serviceAccount:${module.bigquery.dataflow_service_account}"
+}
+
 module "secrets" {
   source = "./modules/secrets"
 

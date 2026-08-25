@@ -155,7 +155,7 @@ Two idioms carry most of the weight:
 |---|---|---|---|---|
 | `video.uploaded` | Eventarc (GCS finalize) | transcode-service | none | 7 d |
 | `video.transcoded` | transcode-service | video-service, feed-service, notification | key: `video_id` | 7 d |
-| `engagement.view` | api-gateway | engagement-service, Dataflow→BigQuery | none | 1 d |
+| `engagement.view` | engagement-service | Dataflow→BigQuery | none | 1 d |
 | `engagement.reaction` | api-gateway | engagement-service, notification | key: `video_id` | 7 d |
 | `user.subscribed` | identity-service | feed-service, notification | key: `user_id` | 7 d |
 | `*.dlq` | Pub/Sub | on-call tooling | — | 30 d |
@@ -216,7 +216,7 @@ Better than a key, where the operation allows it:
 
 - **Likes** are a set membership, not a counter increment: `SET like(user, video) = true` is naturally idempotent. The counter is derived by a periodic recount, not by `+1` per event.
 - **Transcode jobs** are keyed by `(video_id, ladder_version)`; a duplicate event finds an existing job and returns it.
-- **View events** carry a client-generated `event_id`; the Dataflow pipeline deduplicates on it within a 10-minute window.
+- **View events** carry a client-generated `event_id`. engagement-service dedupes on it within a 10-minute window before the counter is touched and before the beacon is mirrored to `engagement.view`; the Dataflow pipeline dedupes again on a shorter window, which catches redelivery into the pipeline itself. See [the data model](02-data-model.md#dedup-runs-in-two-places).
 
 ### Backoff
 

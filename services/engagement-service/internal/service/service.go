@@ -19,20 +19,40 @@ import (
 // redelivery slips through and double-counts.
 const DedupWindow = 10 * time.Minute
 
+// AnalyticsPublisher emits watch beacons onto the analytics stream, where a
+// Dataflow job windows them and writes them to BigQuery.
+//
+// It is a separate port from the store on purpose. The store holds the numbers
+// the product reads back — view counts, watch progress — and a failure there
+// has to fail the request. This is the reporting path: losing a sample costs a
+// row in a dashboard, and refusing the beacon over it would mean a degraded
+// analytics pipeline could take down playback telemetry for every client.
+type AnalyticsPublisher interface {
+	// PublishView must not block on network I/O. Implementations are expected
+	// to hand off to a batching client and report failures out of band.
+	PublishView(ctx context.Context, ev domain.ViewEvent)
+}
+
 type Service struct {
-	store store.Store
-	now   func() time.Time
+	store     store.Store
+	analytics AnalyticsPublisher
+	now       func() time.Time
 }
 
 type Options struct {
 	Now func() time.Time
+
+	// Analytics is optional. Left nil — in tests, and in local development
+	// where there is no Pub/Sub — beacons are recorded and simply not
+	// reported, rather than the service refusing to start.
+	Analytics AnalyticsPublisher
 }
 
 func New(s store.Store, opts Options) *Service {
 	if opts.Now == nil {
 		opts.Now = time.Now
 	}
-	return &Service{store: s, now: opts.Now}
+	return &Service{store: s, analytics: opts.Analytics, now: opts.Now}
 }
 
 func (s *Service) GetCounters(ctx context.Context, videoID string) (*domain.Counters, error) {
@@ -84,6 +104,16 @@ func (s *Service) RecordView(ctx context.Context, ev domain.ViewEvent) (bool, er
 	// quality signal.
 	if err := s.store.RecordViewSample(ctx, ev); err != nil {
 		return false, err
+	}
+
+	// Emitted after the sample is durably recorded and after dedup, so the
+	// stream carries each beacon exactly once even though Pub/Sub delivery
+	// into this service is at-least-once. Every beacon goes out, not only the
+	// ones long enough to count as a view: rebuffering and startup samples
+	// from a one-second play are the quality signal, and filtering them here
+	// would leave the pipeline unable to measure the sessions that went worst.
+	if s.analytics != nil {
+		s.analytics.PublishView(ctx, ev)
 	}
 
 	if !ev.CountsAsView() {

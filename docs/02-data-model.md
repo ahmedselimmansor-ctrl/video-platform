@@ -304,7 +304,8 @@ Streaming inserts via Dataflow from `engagement.view` and `engagement.reaction`.
 ```sql
 CREATE TABLE `shany.analytics.watch_events` (
   event_id      STRING    NOT NULL,   -- client-generated; dedup key
-  event_time    TIMESTAMP NOT NULL,
+  event_time    TIMESTAMP NOT NULL,   -- producer clock; decides the partition
+  ingest_time   TIMESTAMP NOT NULL,   -- pipeline arrival; the gap is lateness
   user_id       STRING,               -- NULL for anonymous
   video_id      STRING    NOT NULL,
   session_id    STRING    NOT NULL,
@@ -312,7 +313,7 @@ CREATE TABLE `shany.analytics.watch_events` (
   position_ms   INT64,
   rendition     STRING,               -- '720p'
   buffering_ms  INT64,
-  startup_ms    INT64,
+  startup_ms    INT64,                -- only on a session's first beacon
   device_type   STRING,
   country       STRING,
   referrer      STRING
@@ -326,8 +327,26 @@ Partitioning by day and clustering by `video_id` means a creator-dashboard query
 video over one month scans ~1/12000th of the table. Without clustering the same query is a
 full partition scan — the difference between cents and hundreds of dollars per query.
 
-Dataflow deduplicates on `event_id` within a 10-minute window, which is what makes the
-at-least-once Pub/Sub delivery safe to aggregate.
+`require_partition_filter` is on, so a query that forgets the `event_time` predicate is
+rejected rather than silently billed for the whole history. `daily_video_stats` is the view
+the dashboards read, which satisfies the filter once rather than in every caller.
+
+Rows that fail parsing or validation go to `watch_events_dead_letter` with the reason. A
+dropped event is indistinguishable from one that was never sent, so landing them makes a
+producer bug a query rather than an investigation.
+
+### Dedup runs in two places
+
+engagement-service dedupes first, on a 10-minute window that has to exceed the Pub/Sub
+retry horizon — that is the guard protecting the view counter, the number creators are paid
+on. Only events that survive it are published, so the analytics stream already carries each
+beacon once.
+
+The pipeline dedupes again on a 60-second window. It is not redundant: Pub/Sub can redeliver
+to the *pipeline*, which nothing upstream can prevent. The window is short because a
+`GroupByKey` over fixed windows emits at window close, so it is also the pipeline's
+end-to-end latency — a 10-minute window here would leave every dashboard ten minutes stale
+to catch a redelivery that essentially always arrives within seconds.
 
 ---
 

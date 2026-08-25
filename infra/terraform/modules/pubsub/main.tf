@@ -164,3 +164,7 @@ output "topic_ids" {
 output "dlq_topic_ids" {
   value = { for k, v in google_pubsub_topic.dead_letter : k => v.id }
 }
+
+output "subscription_ids" {
+  value = { for k, v in google_pubsub_subscription.subscriptions : k => v.name }
+}

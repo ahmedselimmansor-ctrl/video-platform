@@ -39,3 +39,13 @@ output "secrets_needing_values" {
   DESC
   value       = module.secrets.externally_supplied
 }
+
+output "dataflow_service_account" {
+  description = "Identity the streaming pipeline runs as."
+  value       = module.bigquery.dataflow_service_account
+}
+
+output "dataflow_bucket" {
+  description = "Staging and temp location for pipeline launches."
+  value       = module.bigquery.dataflow_bucket
+}

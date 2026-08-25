@@ -199,6 +199,15 @@ tf-apply: ## Apply infrastructure changes
 tf-validate: ## Validate the Terraform configuration
 	(cd infra/terraform && terraform init -backend=false >/dev/null && terraform validate)
 
+.PHONY: pipeline-launch
+pipeline-launch: ## Launch the watch-events Dataflow job (PROJECT_ID=, UPDATE=true to update)
+	PROJECT_ID=$(PROJECT_ID) ENVIRONMENT=$(or $(ENVIRONMENT),prod) UPDATE=$(or $(UPDATE),false) \
+		pipelines/watch-events/launch.sh
+
+.PHONY: pipeline-test
+pipeline-test: ## Run the watch-events pipeline tests
+	(cd pipelines/watch-events && python -m pytest tests -q)
+
 .PHONY: secrets-keygen
 secrets-keygen: ## Generate and upload the externally-supplied secrets (PROJECT_ID=, ENVIRONMENT=)
 	PROJECT_ID=$(PROJECT_ID) ENVIRONMENT=$(or $(ENVIRONMENT),prod) tools/secrets/generate-keys.sh

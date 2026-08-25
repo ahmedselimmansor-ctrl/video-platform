@@ -107,9 +107,12 @@ resource "google_container_cluster" "primary" {
 # permissions that service actually needs.
 locals {
   workloads = {
-    "upload-service"     = ["roles/storage.objectAdmin"]
-    "transcode-service"  = ["roles/transcoder.admin", "roles/storage.objectAdmin", "roles/pubsub.editor"]
-    "engagement-service" = ["roles/bigtable.user"]
+    "upload-service"    = ["roles/storage.objectAdmin"]
+    "transcode-service" = ["roles/transcoder.admin", "roles/storage.objectAdmin", "roles/pubsub.editor"]
+    # pubsub.publisher for the watch-beacon stream that feeds the analytics
+    # pipeline. Publisher, not editor: this service writes to one topic and has
+    # no business creating or deleting them.
+    "engagement-service" = ["roles/bigtable.user", "roles/pubsub.publisher"]
     "feed-service"       = ["roles/bigtable.user", "roles/redis.viewer"]
     "video-service"      = ["roles/spanner.databaseUser"]
     # No project-wide secretmanager.secretAccessor here. That grant would let

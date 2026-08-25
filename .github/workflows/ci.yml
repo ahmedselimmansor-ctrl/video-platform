@@ -132,15 +132,15 @@ jobs:
           cache-dependency-path: services/${{ matrix.service }}/package-lock.json
 
       - run: npm ci --no-audit --no-fund
-        working-directory: services/${{ matrix.service }}
+        working-directory: ${{ matrix.path }}
 
       - name: Typecheck
         run: npx tsc --noEmit
-        working-directory: services/${{ matrix.service }}
+        working-directory: ${{ matrix.path }}
 
       - name: Test
         run: npm test
-        working-directory: services/${{ matrix.service }}
+        working-directory: ${{ matrix.path }}
         env:
           REDIS_TEST_URL: redis://localhost:6379
 
@@ -301,12 +301,21 @@ jobs:
         run: tail -100 /tmp/smoke-*.log
 
   python:
-    name: Python services
+    name: Python (${{ matrix.name }})
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        service: [recommendation-service, search-service]
+        include:
+          - name: recommendation-service
+            path: services/recommendation-service
+          - name: search-service
+            path: services/search-service
+          # Not a service, but the same toolchain and the same reasons to lint
+          # and test it. The parse stage decides what reaches the warehouse and
+          # what is rejected, which is exactly the logic worth pinning.
+          - name: watch-events-pipeline
+            path: pipelines/watch-events
 
     steps:
       - uses: actions/checkout@v4
@@ -317,15 +326,15 @@ jobs:
 
       - name: Install
         run: pip install -e '.[dev]'
-        working-directory: services/${{ matrix.service }}
+        working-directory: ${{ matrix.path }}
 
       - name: Lint
         run: ruff check .
-        working-directory: services/${{ matrix.service }}
+        working-directory: ${{ matrix.path }}
 
       - name: Test
         run: python -m pytest tests -q
-        working-directory: services/${{ matrix.service }}
+        working-directory: ${{ matrix.path }}
 
   web:
     name: Web
@@ -407,7 +416,7 @@ jobs:
 
           sudo apt-get update -qq && sudo apt-get install -y -qq shellcheck
 
-          shellcheck -S warning tools/secrets/*.sh tools/smoke/*.sh
+          shellcheck -S warning tools/secrets/*.sh tools/smoke/*.sh pipelines/*/*.sh
 
 
       - name: Render Kubernetes manifests

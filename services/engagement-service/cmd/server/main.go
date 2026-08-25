@@ -19,6 +19,9 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"cloud.google.com/go/pubsub"
+
+	"github.com/shany-app/shany/services/engagement-service/internal/adapters"
 	"github.com/shany-app/shany/services/engagement-service/internal/comments"
 	"github.com/shany-app/shany/services/engagement-service/internal/rest"
 	"github.com/shany-app/shany/services/engagement-service/internal/rpc"
@@ -59,7 +62,13 @@ func run() error {
 		}
 	}()
 
-	svc := service.New(st, service.Options{})
+	analytics, closeAnalytics, err := buildAnalyticsPublisher(ctx, cfg, logger)
+	if err != nil {
+		return err
+	}
+	defer closeAnalytics()
+
+	svc := service.New(st, service.Options{Analytics: analytics})
 
 	commentRepo, closeComments, err := buildCommentRepository(ctx, cfg, logger)
 	if err != nil {
@@ -142,6 +151,42 @@ func run() error {
 		grpcServer.Stop()
 	}
 	return nil
+}
+
+// buildAnalyticsPublisher connects the watch-beacon stream that feeds BigQuery.
+//
+// Returns a nil publisher when Pub/Sub is not configured, which the service
+// treats as "record but do not report". That is the right default for local
+// development and tests, and it is deliberately not an error even in
+// production: reporting is downstream of everything the product serves, and a
+// missing analytics topic should not stop the platform counting views.
+func buildAnalyticsPublisher(ctx context.Context, cfg config.Base, logger *slog.Logger) (service.AnalyticsPublisher, func(), error) {
+	topicID := config.String("TOPIC_ENGAGEMENT_VIEW", "")
+	if topicID == "" || cfg.ProjectID == "" {
+		logger.Warn("analytics publishing disabled",
+			slog.String("reason", "TOPIC_ENGAGEMENT_VIEW or GCP_PROJECT_ID not set"))
+		// A typed nil in an interface is not a nil interface, so the concrete
+		// nil has to be avoided rather than returned — otherwise the service's
+		// `s.analytics != nil` guard passes and the first beacon panics.
+		return nil, func() {}, nil
+	}
+
+	client, err := pubsub.NewClient(ctx, cfg.ProjectID)
+	if err != nil {
+		return nil, nil, fmt.Errorf("create pubsub client: %w", err)
+	}
+
+	publisher := adapters.NewAnalyticsPublisher(client, topicID)
+	logger.Info("analytics publishing enabled", slog.String("topic", topicID))
+
+	return publisher, func() {
+		// Flush before the client closes, or the last batch is lost on every
+		// ordinary rollout.
+		publisher.Stop()
+		if err := client.Close(); err != nil {
+			logger.Warn("closing pubsub client", slog.String("error", err.Error()))
+		}
+	}, nil
 }
 
 // buildCommentRepository connects the comment store.

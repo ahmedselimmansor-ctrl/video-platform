@@ -108,6 +108,12 @@ spec:
             # starting at all.
             - name: DATABASE_URL
               valueFrom: { secretKeyRef: { name: shany-db, key: engagement_url } }
+            # Watch beacons are mirrored onto this topic for the analytics
+            # pipeline. Unset disables reporting rather than failing startup:
+            # the stream is downstream of everything the product serves, and a
+            # missing topic should not stop the platform counting views.
+            - name: TOPIC_ENGAGEMENT_VIEW
+              value: engagement.view
 
           resources:
             requests:

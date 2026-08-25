@@ -289,3 +289,72 @@ func TestBatchGetCountersRejectsOversizedBatch(t *testing.T) {
 func videoIDFor(i int) string {
 	return "video-" + string(rune('a'+i%26)) + string(rune('0'+i/26))
 }
+
+// fakeAnalytics records what the service handed to the reporting stream.
+type fakeAnalytics struct {
+	mu     sync.Mutex
+	events []domain.ViewEvent
+}
+
+func (f *fakeAnalytics) PublishView(_ context.Context, ev domain.ViewEvent) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.events = append(f.events, ev)
+}
+
+func (f *fakeAnalytics) count() int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return len(f.events)
+}
+
+// Short plays are the ones worth measuring. A viewer who bailed after two
+// seconds is the signal that something is wrong with the video or the delivery,
+// so the beacon has to reach the analytics stream even though it never touches
+// the view counter.
+func TestShortPlaysAreStillReportedToAnalytics(t *testing.T) {
+	analytics := &fakeAnalytics{}
+	svc := New(store.NewMemory(), Options{Analytics: analytics})
+	ctx := context.Background()
+
+	counted, err := svc.RecordView(ctx, view("e1", 2_000))
+	if err != nil {
+		t.Fatalf("record view: %v", err)
+	}
+	if counted {
+		t.Fatal("a 2s watch must not count as a view")
+	}
+	if got := analytics.count(); got != 1 {
+		t.Fatalf("analytics events: got %d, want 1", got)
+	}
+}
+
+// Dedup runs before the publish, so a redelivered beacon must not inflate the
+// reporting stream any more than it inflates the counter. Getting this backwards
+// would double-count watch time in every dashboard while the view count stayed
+// correct — the kind of discrepancy that gets blamed on the dashboard.
+func TestRedeliveredViewIsReportedOnlyOnce(t *testing.T) {
+	analytics := &fakeAnalytics{}
+	svc := New(store.NewMemory(), Options{Analytics: analytics})
+	ctx := context.Background()
+
+	for range 3 {
+		if _, err := svc.RecordView(ctx, view("e1", 10_000)); err != nil {
+			t.Fatalf("record view: %v", err)
+		}
+	}
+
+	if got := analytics.count(); got != 1 {
+		t.Fatalf("analytics events after 3 redeliveries: got %d, want 1", got)
+	}
+}
+
+// The publisher is optional, and a nil one must be a no-op rather than a panic
+// on the hottest write path in the service.
+func TestRecordViewWorksWithoutAnalytics(t *testing.T) {
+	svc, _ := newService()
+
+	if _, err := svc.RecordView(context.Background(), view("e1", 10_000)); err != nil {
+		t.Fatalf("record view without analytics: %v", err)
+	}
+}
