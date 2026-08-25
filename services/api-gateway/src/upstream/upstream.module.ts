@@ -9,6 +9,7 @@ export const UPLOAD_UPSTREAM = Symbol('UPLOAD_UPSTREAM');
 export const ENGAGEMENT_UPSTREAM = Symbol('ENGAGEMENT_UPSTREAM');
 export const FEED_UPSTREAM = Symbol('FEED_UPSTREAM');
 export const RECOMMENDATION_UPSTREAM = Symbol('RECOMMENDATION_UPSTREAM');
+export const SEARCH_UPSTREAM = Symbol('SEARCH_UPSTREAM');
 
 /**
  * Per-upstream deadlines, from docs/04-api-contracts.md#deadlines.
@@ -24,6 +25,11 @@ const DEADLINES = {
   engagement: 150,
   feed: 400,
   recommendation: 300,
+  // Search runs a full-text query against Postgres. Slower than the read paths
+  // above by nature, and a user typing a query is waiting on it deliberately
+  // rather than watching a page render — so it gets a longer slice than the
+  // feed does.
+  search: 500,
 } as const;
 
 function upstreamFactory(name: keyof typeof DEADLINES, envKey: string, fallbackUrl: string) {
@@ -53,6 +59,7 @@ function upstreamFactory(name: keyof typeof DEADLINES, envKey: string, fallbackU
       provide: RECOMMENDATION_UPSTREAM,
       ...upstreamFactory('recommendation', 'RECOMMENDATION_SERVICE_URL', 'http://localhost:8087'),
     },
+    { provide: SEARCH_UPSTREAM, ...upstreamFactory('search', 'SEARCH_SERVICE_URL', 'http://localhost:8088') },
   ],
   exports: [
     VIDEO_UPSTREAM,
@@ -60,6 +67,7 @@ function upstreamFactory(name: keyof typeof DEADLINES, envKey: string, fallbackU
     ENGAGEMENT_UPSTREAM,
     FEED_UPSTREAM,
     RECOMMENDATION_UPSTREAM,
+    SEARCH_UPSTREAM,
   ],
 })
 export class UpstreamModule {}

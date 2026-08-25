@@ -21,6 +21,7 @@ import { MetricsModule } from './common/metrics/metrics.module';
 import { VideosModule } from './modules/videos/videos.module';
 import { UploadsModule } from './modules/uploads/uploads.module';
 import { FeedModule } from './modules/feed/feed.module';
+import { SearchModule } from './modules/search/search.module';
 
 @Module({
   imports: [
@@ -63,6 +64,7 @@ import { FeedModule } from './modules/feed/feed.module';
     VideosModule,
     UploadsModule,
     FeedModule,
+    SearchModule,
   ],
   controllers: [HealthController],
   providers: [

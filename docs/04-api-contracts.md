@@ -75,7 +75,7 @@ Base: `https://api.shany.app/v1` · Auth: `Authorization: Bearer <access_token>`
 | `POST` | `/auth/refresh` | Rotates; reuse of a spent token kills the family |
 | `POST` | `/auth/logout` | Revokes the family, adds `jti` to the revocation set |
 | `GET` | `/auth/me` | Current principal, roles, scopes |
-| `POST` | `/auth/oauth/{provider}` | Google / Apple, via Identity Platform |
+| `POST` | `/auth/oauth/{provider}` | Google / Apple, via Identity Platform **Not implemented.** The data model allows for it — `password_hash` is nullable for provider accounts — but no endpoint exists yet. |
 
 #### Uploads
 
@@ -121,7 +121,7 @@ Content-Type: application/json
 
 | Method | Path | Notes |
 |---|---|---|
-| `POST` | `/videos/{id}/view` | Fire-and-forget beacon; 202. Batched by the client. |
+| `PUT` | `/videos/{id}/view` | Fire-and-forget beacon; 202. Batched by the client. A PUT, not a POST: the beacon carries a client-generated `eventId` and the server dedupes on it, so a retry sets the same event rather than appending a second one. |
 | `PUT` | `/videos/{id}/reaction` | `{"type":"like"\|"dislike"\|"none"}` — a PUT because it is a set, hence idempotent |
 | `GET` | `/videos/{id}/comments` | Cursor-paginated |
 | `POST` | `/videos/{id}/comments` | Requires `Idempotency-Key` |

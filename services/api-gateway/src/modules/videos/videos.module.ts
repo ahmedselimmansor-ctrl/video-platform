@@ -302,5 +302,44 @@ export class MeController {
   }
 }
 
-@Module({ controllers: [VideosController, MeController] })
+/**
+ * Channel-scoped reads.
+ *
+ * Unprefixed because the path is /v1/channels/{id}/videos, not
+ * /v1/videos/channels/... — VideosController carries a `videos` prefix, so the
+ * route cannot live there.
+ */
+@ApiTags('channels')
+@Controller()
+export class ChannelsController {
+  constructor(@Inject(VIDEO_UPSTREAM) private readonly video: UpstreamClient) {}
+
+  /**
+   * A channel's published videos.
+   *
+   * video-service has implemented this from the beginning and nothing exposed
+   * it, so a channel page had no way to list what the channel had published.
+   *
+   * The `includeUnpublished` flag video-service accepts is deliberately not
+   * proxied. An owner's drafts are reachable through the studio endpoints, and
+   * forwarding the flag would make whether a draft leaks depend on
+   * video-service re-checking the caller correctly — a check better not to
+   * depend on than to trust.
+   */
+  @Get('channels/:channelId/videos')
+  @OptionalAuth()
+  @ApiOperation({ summary: "List a channel's published videos" })
+  async channelVideos(
+    @Param('channelId') channelId: string,
+    @Query() query: ListQueryDto,
+    @Req() request: Request,
+  ) {
+    const params = new URLSearchParams({ limit: String(query.limit) });
+    if (query.cursor) params.set('cursor', query.cursor);
+
+    return this.video.call(`/v1/channels/${channelId}/videos?${params}`, { from: request });
+  }
+}
+
+@Module({ controllers: [VideosController, MeController, ChannelsController] })
 export class VideosModule {}
