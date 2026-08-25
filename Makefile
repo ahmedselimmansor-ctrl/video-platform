@@ -16,6 +16,9 @@ GO_SERVICES := upload-service transcode-service engagement-service feed-service
 JVM_SERVICES := identity-service video-service
 NODE_SERVICES := api-gateway notification-service
 PY_SERVICES := recommendation-service search-service
+# Directories, not service names: the Beam pipeline is not under services/ but
+# has the same toolchain and the same reason to be tested.
+PY_PACKAGES := services/recommendation-service services/search-service pipelines/watch-events
 
 ##@ Help
 
@@ -90,7 +93,7 @@ dev-go: ## Run only the Go services
 ##@ Quality
 
 .PHONY: test
-test: test-go test-node test-web test-python ## Run every test suite
+test: test-go test-node test-web test-python test-jvm ## Run every test suite
 
 .PHONY: smoke
 smoke: ## Drive the real HTTP paths end to end (requires infra-up)
@@ -112,9 +115,20 @@ test-web: ## Run the web test suite
 
 .PHONY: test-python
 test-python: ## Run the Python test suites in a container
-	for svc in $(PY_SERVICES); do \
-		docker run --rm -v "$(PWD)/services/$$svc:/app" -w /app python:3.12-slim \
-			sh -c "pip install -q pytest pydantic pydantic-settings fastapi asyncpg && python -m pytest tests -q"; \
+	# Installs each package's own dependencies rather than a hand-listed set.
+	# A list here goes stale the moment a service adds an import, and the
+	# failure looks like a broken test rather than a missing dependency. This
+	# is also exactly what CI does, so the two cannot drift.
+	# A named volume for pip's cache. Without it every run re-downloads every
+	# wheel — apache-beam alone is most of a minute on a good connection — and
+	# a slow network turns a passing suite into a read timeout that reads like
+	# a broken build.
+	for dir in $(PY_PACKAGES); do \
+		echo "==> $$dir"; \
+		docker run --rm \
+			-v "$(PWD)/$$dir:/app" -v shany-pip-cache:/root/.cache/pip -w /app \
+			python:3.12-slim \
+			sh -c "pip install -q --retries 5 --timeout 60 -e '.[dev]' && python -m pytest tests -q"; \
 	done
 
 .PHONY: test-jvm
@@ -253,6 +267,6 @@ logs: ## Tail the dependency plane logs
 
 .PHONY: clean
 clean: ## Remove build output and generated code
-	rm -rf services/pkg/gen services/*/gen web/.next web/dist
+	rm -rf services/pkg/gen services/*/gen web/.next
 	find . -name '*.pb.go' -delete
 	(cd services && go clean -cache -testcache)

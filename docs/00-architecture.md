@@ -113,7 +113,7 @@ Degraded responses are explicit product decisions, not accidents:
 | Comments, notifications | **Postgres (Cloud SQL)** | Moderate volume, relational, and the ops model is simpler than Spanner for these. |
 
 Local development substitutes Postgres for Spanner (the schema is written to be portable),
-the Bigtable emulator for Bigtable, and MinIO for GCS. See [`deploy/docker-compose.yml`](../deploy/docker-compose.yml).
+the Bigtable emulator for Bigtable, and fake-gcs-server for GCS — which speaks the resumable-upload API, so the signed-session flow works end to end rather than only in production. See [`deploy/docker-compose.yml`](../deploy/docker-compose.yml).
 
 ## Synchronous vs. asynchronous
 

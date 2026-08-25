@@ -57,10 +57,18 @@ tools/
 make bootstrap
 ```
 
-Then bring up the dependency plane (Postgres, Redis, Pub/Sub emulator, Bigtable emulator, MinIO):
+Then bring up the dependency plane — Postgres, Redis, the Pub/Sub and Bigtable
+emulators, a fake GCS server, and Jaeger:
 
 ```bash
 make infra-up
+```
+
+The Pub/Sub emulator publishes on host port 8087, which collides readily.
+Nothing inside the compose network uses the host port, so it is safe to move:
+
+```bash
+PUBSUB_EMULATOR_PORT=8187 make infra-up
 ```
 
 Run everything:
@@ -74,7 +82,8 @@ make dev
 | http://localhost:3001 | Web app |
 | http://localhost:3000 | API gateway |
 | http://localhost:3000/docs | OpenAPI |
-| http://localhost:9001 | MinIO console (GCS stand-in) |
+| https://localhost:4443 | fake-gcs-server (GCS stand-in) |
+| http://localhost:16686 | Jaeger, for traces |
 
 ## Documentation
 

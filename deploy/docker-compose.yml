@@ -80,7 +80,13 @@ services:
       --host-port=0.0.0.0:8085
       --project=shany-local
     ports:
-      - "8087:8085"
+      # Overridable: 8087 is a common default and collides readily. Nothing
+      # inside the compose network uses the host port — services reach the
+      # emulator as pubsub:8085 — so changing it only affects tools run from
+      # the host.
+      #
+      #   PUBSUB_EMULATOR_PORT=8187 make infra-up
+      - "${PUBSUB_EMULATOR_PORT:-8087}:8085"
 
   # Speaks the GCS JSON API including resumable uploads, so upload-service's
   # signed-session flow and the browser's chunked PUTs work end to end.
