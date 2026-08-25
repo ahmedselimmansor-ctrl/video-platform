@@ -132,15 +132,15 @@ jobs:
           cache-dependency-path: services/${{ matrix.service }}/package-lock.json
 
       - run: npm ci --no-audit --no-fund
-        working-directory: ${{ matrix.path }}
+        working-directory: services/${{ matrix.service }}
 
       - name: Typecheck
         run: npx tsc --noEmit
-        working-directory: ${{ matrix.path }}
+        working-directory: services/${{ matrix.service }}
 
       - name: Test
         run: npm test
-        working-directory: ${{ matrix.path }}
+        working-directory: services/${{ matrix.service }}
         env:
           REDIS_TEST_URL: redis://localhost:6379
 
@@ -405,6 +405,21 @@ jobs:
           terraform init -backend=false
           terraform validate
         working-directory: infra/terraform
+
+      - name: Workflow sanity
+
+        # An undefined matrix reference expands to the empty string rather
+
+        # than failing, so the step just runs somewhere else. It cost a
+
+        # green-looking refactor and a confusing `npm ci` failure once.
+
+        run: |
+
+          pip install --quiet pyyaml
+
+          python3 tools/ci/check-workflow-matrix.py
+
 
       - name: Shell scripts
 

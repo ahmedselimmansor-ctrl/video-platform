@@ -36,23 +36,41 @@ type GCPTranscoder struct {
 	Tokens     oauth2.TokenSource
 	HTTPClient *http.Client
 	BaseURL    string
+
+	// NotificationTopic is where the Transcoder API publishes job state
+	// changes. Without it the API runs the job and tells nobody it finished:
+	// this service's completion consumer sits idle and every video stays in
+	// `processing` forever. There is no polling fallback, so an empty value
+	// here is a silent, total stall of the publish path.
+	NotificationTopic string
 }
 
-func NewGCPTranscoder(projectID, location string, tokens oauth2.TokenSource) *GCPTranscoder {
+func NewGCPTranscoder(projectID, location, notificationTopic string, tokens oauth2.TokenSource) *GCPTranscoder {
 	return &GCPTranscoder{
-		ProjectID:  projectID,
-		Location:   location,
-		Tokens:     tokens,
-		BaseURL:    "https://transcoder.googleapis.com/v1",
-		HTTPClient: &http.Client{Timeout: 30 * time.Second},
+		ProjectID:         projectID,
+		Location:          location,
+		Tokens:            tokens,
+		NotificationTopic: notificationTopic,
+		BaseURL:           "https://transcoder.googleapis.com/v1",
+		HTTPClient:        &http.Client{Timeout: 30 * time.Second},
 	}
 }
 
 func (t *GCPTranscoder) CreateJob(ctx context.Context, req pipeline.JobRequest) (string, error) {
+	config := buildJobConfig(req)
+	if t.NotificationTopic != "" {
+		// The only way this service learns a job finished. Set per job rather
+		// than globally because the Transcoder API has no project-level
+		// notification setting.
+		config["pubsubDestination"] = map[string]any{
+			"topic": fmt.Sprintf("projects/%s/topics/%s", t.ProjectID, t.NotificationTopic),
+		}
+	}
+
 	body := map[string]any{
 		"inputUri":  req.InputURI,
 		"outputUri": req.OutputURI,
-		"config":    buildJobConfig(req),
+		"config":    config,
 		"labels": map[string]string{
 			"video_id": req.VideoID,
 			// job_key makes a replayed submission findable, which is what keeps
@@ -476,10 +494,19 @@ func (p *PubSubPublisher) publish(ctx context.Context, orderingKey string, paylo
 	if err != nil {
 		return fmt.Errorf("encode status event: %w", err)
 	}
+	attrs := map[string]string{"video_id": orderingKey}
+	// The status attribute is what server-side subscription filters match on.
+	// video-transcoded-feed-sub selects `attributes.status = "ready"`, so
+	// omitting it does not deliver everything — it delivers nothing, silently,
+	// and the fan-out simply never happens.
+	if status, ok := payload["status"].(string); ok {
+		attrs["status"] = status
+	}
+
 	res := p.topic.Publish(ctx, &pubsub.Message{
 		Data:        data,
 		OrderingKey: orderingKey,
-		Attributes:  map[string]string{"video_id": orderingKey},
+		Attributes:  attrs,
 	})
 	// Block on the publish result: an event we believe was sent but was not is
 	// worse than a slower handler, because nothing downstream ever learns the

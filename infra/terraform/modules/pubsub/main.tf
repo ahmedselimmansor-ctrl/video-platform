@@ -16,6 +16,13 @@ locals {
       ordered   = true
       retention = "604800s"
     }
+    "transcoder.events" = {
+      # Written by the Transcoder API service agent, not by us. Each job names
+      # this topic in its pubsubDestination; without that the API completes
+      # jobs and tells nobody, and there is no polling fallback.
+      ordered   = false
+      retention = "604800s" # 7 days
+    }
     "engagement.view" = {
       # The highest-volume topic by far. Ordering here would cap throughput per
       # key and buy nothing — views are aggregated, not sequenced.
@@ -35,6 +42,20 @@ locals {
   subscriptions = {
     "video-uploaded-sub" = {
       topic  = "video.uploaded"
+      ack    = 60
+      filter = ""
+    }
+    # transcode-service consumes Transcoder API job state changes here. Note
+    # the topic: these are the API's own notifications, shaped
+    # {job_id, state}, and nothing like the {video_id, renditions, ...} events
+    # this service *publishes* to video.transcoded once it has handled one.
+    # Pointing this at video.transcoded would feed the service its own output
+    # and leave real completions unconsumed.
+    "transcoder-events-sub" = {
+      topic = "transcoder.events"
+      # Completion handling writes renditions and flips status; 60s leaves room
+      # for a slow Postgres write without the message being redelivered
+      # underneath it.
       ack    = 60
       filter = ""
     }
@@ -167,4 +188,19 @@ output "dlq_topic_ids" {
 
 output "subscription_ids" {
   value = { for k, v in google_pubsub_subscription.subscriptions : k => v.name }
+}
+
+# The Transcoder API publishes job notifications as its own service agent, not
+# as any workload identity. Without this grant the API accepts the job, runs it,
+# and silently fails to deliver the completion — which looks exactly like a
+# transcoder that never finishes.
+data "google_project" "current" {
+  project_id = var.project_id
+}
+
+resource "google_pubsub_topic_iam_member" "transcoder_agent_publisher" {
+  project = var.project_id
+  topic   = google_pubsub_topic.topics["transcoder.events"].name
+  role    = "roles/pubsub.publisher"
+  member  = "serviceAccount:service-${data.google_project.current.number}@gcp-sa-transcoder.iam.gserviceaccount.com"
 }

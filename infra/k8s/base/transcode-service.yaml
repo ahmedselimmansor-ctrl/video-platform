@@ -76,6 +76,15 @@ spec:
               valueFrom:
                 secretKeyRef: { name: shany-db, key: transcode_url }
 
+            # Named on every job's pubsubDestination, which is the only way this
+            # service learns a job finished. The Transcoder API has no polling
+            # fallback, so a wrong value here means the API completes jobs, tells
+            # nobody, and every video stays in `processing` forever.
+            - name: TOPIC_TRANSCODER_EVENTS
+              value: transcoder.events
+            - name: SUB_TRANSCODER_EVENTS
+              value: transcoder-events-sub
+
             # Bounded in-flight work. This is the backpressure mechanism: a
             # saturated pod stops leasing, the backlog grows, and the HPA scales
             # on that. Without a bound, a pod accepts everything, buffers it,

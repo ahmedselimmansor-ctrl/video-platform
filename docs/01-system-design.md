@@ -155,6 +155,7 @@ Two idioms carry most of the weight:
 |---|---|---|---|---|
 | `video.uploaded` | Eventarc (GCS finalize) | transcode-service | none | 7 d |
 | `video.transcoded` | transcode-service | video-service, feed-service, notification | key: `video_id` | 7 d |
+| `transcoder.events` | Transcoder API service agent | transcode-service | none | 7 d |
 | `engagement.view` | engagement-service | Dataflow→BigQuery | none | 1 d |
 | `engagement.reaction` | api-gateway | engagement-service, notification | key: `video_id` | 7 d |
 | `user.subscribed` | identity-service | feed-service, notification | key: `user_id` | 7 d |

@@ -75,7 +75,12 @@ func run() error {
 	defer publisher.Stop()
 
 	handler := pipeline.NewHandler(
-		adapters.NewGCPTranscoder(cfg.ProjectID, config.String("TRANSCODER_LOCATION", cfg.Region), creds.TokenSource),
+		adapters.NewGCPTranscoder(
+			cfg.ProjectID,
+			config.String("TRANSCODER_LOCATION", cfg.Region),
+			config.String("TOPIC_TRANSCODER_EVENTS", "transcoder.events"),
+			creds.TokenSource,
+		),
 		adapters.NewFFProbe(),
 		adapters.NewPostgresStore(pool),
 		adapters.NewPostgresSessionVerifier(pool),
