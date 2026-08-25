@@ -1,0 +1,41 @@
+import type { Metadata, Viewport } from 'next';
+
+import { Providers } from './providers';
+import './globals.css';
+
+export const metadata: Metadata = {
+  title: { default: 'Shany', template: '%s · Shany' },
+  description: 'Watch, upload, and share video.',
+  // Absolute URLs for social cards; relative ones break when a crawler
+  // resolves them against its own origin.
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? 'https://shany.app'),
+};
+
+export const viewport: Viewport = {
+  themeColor: [
+    { media: '(prefers-color-scheme: light)', color: '#ffffff' },
+    { media: '(prefers-color-scheme: dark)', color: '#0a0a0a' },
+  ],
+  width: 'device-width',
+  initialScale: 1,
+};
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <html lang="en" suppressHydrationWarning>
+      <body className="min-h-dvh bg-background text-foreground antialiased">
+        <Providers>
+          {/* Skip link first in the DOM so keyboard users can jump past the
+              navigation without tabbing through every sidebar item. */}
+          <a
+            href="#main"
+            className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-primary focus:px-4 focus:py-2 focus:text-primary-foreground"
+          >
+            Skip to content
+          </a>
+          <main id="main">{children}</main>
+        </Providers>
+      </body>
+    </html>
+  );
+}

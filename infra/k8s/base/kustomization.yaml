@@ -1,0 +1,47 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: shany
+
+resources:
+  - namespace.yaml
+  - api-gateway.yaml
+  - engagement-service.yaml
+  - transcode-service.yaml
+
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: shany
+    # Not applied to selectors: a label that is part of a Deployment's selector
+    # is immutable, so adding one later makes the next apply fail outright.
+    includeSelectors: false
+
+# The base carries placeholder values; each overlay patches in the real ones.
+# Keeping the base deployable-but-wrong rather than deployable-by-default means
+# nobody accidentally applies the base to a real cluster.
+configMapGenerator:
+  - name: shany-config
+    literals:
+      - project_id=PROJECT_ID
+      - environment=dev
+      - bigtable_instance=shany-dev
+      - media_bucket_uri=gs://shany-media-dev
+      - token_issuer=https://api.shany.app
+      - token_audience=shany-api
+      - jwks_url=http://identity-service:8081/v1/auth/.well-known/jwks.json
+      - cors_origins=http://localhost:3001
+
+# A content hash suffix on the generated ConfigMap means a config change
+# produces a new name, which changes the pod spec, which triggers a rollout.
+# Without it, editing a ConfigMap changes nothing until the next unrelated
+# deploy — a genuinely confusing failure mode.
+generatorOptions:
+  disableNameSuffixHash: false
+
+images:
+  - name: us-central1-docker.pkg.dev/PROJECT_ID/shany/api-gateway
+    newTag: latest
+  - name: us-central1-docker.pkg.dev/PROJECT_ID/shany/engagement-service
+    newTag: latest
+  - name: us-central1-docker.pkg.dev/PROJECT_ID/shany/transcode-service
+    newTag: latest

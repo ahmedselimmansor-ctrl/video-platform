@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Shany</string>
+    <string name="upload_notification_channel">Uploads</string>
+    <string name="upload_in_progress">Uploading video…</string>
+    <string name="upload_failed">Upload failed</string>
+    <string name="playback_unavailable">This video is not available.</string>
+    <string name="feed_load_error">Could not load your feed.</string>
+    <string name="retry">Retry</string>
+</resources>

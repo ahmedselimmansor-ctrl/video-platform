@@ -1,0 +1,281 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: api-gateway
+  namespace: shany
+  annotations:
+    iam.gke.io/gcp-service-account: shany-api-gateway@PROJECT_ID.iam.gserviceaccount.com
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api-gateway
+  namespace: shany
+  labels:
+    app: api-gateway
+spec:
+  replicas: 5
+  revisionHistoryLimit: 3
+
+  selector:
+    matchLabels:
+      app: api-gateway
+
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 25%
+
+  template:
+    metadata:
+      labels:
+        app: api-gateway
+
+    spec:
+      serviceAccountName: api-gateway
+
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        seccompProfile:
+          type: RuntimeDefault
+
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: topology.kubernetes.io/zone
+          whenUnsatisfiable: DoNotSchedule
+          labelSelector:
+            matchLabels:
+              app: api-gateway
+
+      containers:
+        - name: api-gateway
+          image: us-central1-docker.pkg.dev/PROJECT_ID/shany/api-gateway:latest
+
+          ports:
+            - name: http
+              containerPort: 3000
+
+          env:
+            - name: HTTP_PORT
+              value: "3000"
+            - name: ENV
+              valueFrom:
+                configMapKeyRef: { name: shany-config, key: environment }
+            - name: REDIS_URL
+              valueFrom:
+                secretKeyRef: { name: shany-redis, key: url }
+            - name: TOKEN_ISSUER
+              valueFrom:
+                configMapKeyRef: { name: shany-config, key: token_issuer }
+            - name: TOKEN_AUDIENCE
+              valueFrom:
+                configMapKeyRef: { name: shany-config, key: token_audience }
+            - name: JWKS_URL
+              valueFrom:
+                configMapKeyRef: { name: shany-config, key: jwks_url }
+            - name: VIDEO_SERVICE_URL
+              value: http://video-service:8082
+            - name: UPLOAD_SERVICE_URL
+              value: http://upload-service:8083
+            - name: ENGAGEMENT_SERVICE_URL
+              value: http://engagement-service:8085
+            - name: FEED_SERVICE_URL
+              value: http://feed-service:8086
+            - name: RECOMMENDATION_SERVICE_URL
+              value: http://recommendation-service:8087
+            - name: CORS_ORIGINS
+              valueFrom:
+                configMapKeyRef: { name: shany-config, key: cors_origins }
+
+          resources:
+            requests:
+              cpu: "1"
+              memory: 512Mi
+            limits:
+              memory: 1Gi
+
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+
+          livenessProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 10
+            failureThreshold: 3
+
+          readinessProbe:
+            httpGet: { path: /readyz, port: http }
+            periodSeconds: 5
+            failureThreshold: 2
+
+          startupProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 2
+            # Node takes a moment to load the bundle; a generous startup budget
+            # here avoids a restart loop on a cold node without weakening the
+            # liveness probe afterwards.
+            failureThreshold: 40
+
+          lifecycle:
+            preStop:
+              exec:
+                command: ["/bin/sh", "-c", "sleep 10"]
+
+      # Longer than the preStop sleep plus the slowest upstream deadline, so a
+      # request accepted just before shutdown can still finish.
+      terminationGracePeriodSeconds: 60
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: api-gateway
+  namespace: shany
+  annotations:
+    # A standalone NEG lets the load balancer send traffic straight to pods,
+    # skipping the kube-proxy hop that a node-port Service would add to every
+    # request.
+    cloud.google.com/neg: '{"exposed_ports": {"3000": {"name": "shany-gateway-neg"}}}'
+    cloud.google.com/backend-config: '{"default": "api-gateway-backend"}'
+spec:
+  type: ClusterIP
+  selector:
+    app: api-gateway
+  ports:
+    - name: http
+      port: 3000
+      targetPort: http
+---
+apiVersion: cloud.google.com/v1
+kind: BackendConfig
+metadata:
+  name: api-gateway-backend
+  namespace: shany
+spec:
+  securityPolicy:
+    name: shany-prod-armor
+
+  healthCheck:
+    type: HTTP
+    requestPath: /readyz
+    port: 3000
+    checkIntervalSec: 5
+    timeoutSec: 3
+    healthyThreshold: 1
+    unhealthyThreshold: 3
+
+  # Match the pod's terminationGracePeriodSeconds so the LB finishes draining
+  # before Kubernetes kills the container.
+  connectionDraining:
+    drainingTimeoutSec: 60
+
+  logging:
+    enable: true
+    # 1% sampling. Full request logging at this volume is expensive and adds
+    # nothing a 1% sample does not already show.
+    sampleRate: 0.01
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: api-gateway
+  namespace: shany
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: api-gateway
+
+  minReplicas: 5
+  maxReplicas: 200
+
+  metrics:
+    - type: Pods
+      pods:
+        metric:
+          name: http_requests_per_second
+        target:
+          type: AverageValue
+          averageValue: "300"
+
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 70
+
+  behavior:
+    scaleUp:
+      stabilizationWindowSeconds: 30
+      policies:
+        - type: Percent
+          value: 100
+          periodSeconds: 30
+    scaleDown:
+      stabilizationWindowSeconds: 300
+      policies:
+        - type: Percent
+          value: 10
+          periodSeconds: 60
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: api-gateway
+  namespace: shany
+spec:
+  minAvailable: 80%
+  selector:
+    matchLabels:
+      app: api-gateway
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: api-gateway
+  namespace: shany
+spec:
+  podSelector:
+    matchLabels:
+      app: api-gateway
+
+  policyTypes:
+    - Ingress
+    - Egress
+
+  ingress:
+    # The Google load balancer health-check and traffic ranges. This is the one
+    # service that accepts traffic from outside the mesh.
+    - from:
+        - ipBlock:
+            cidr: 130.211.0.0/22
+        - ipBlock:
+            cidr: 35.191.0.0/16
+      ports:
+        - protocol: TCP
+          port: 3000
+
+  egress:
+    # Every backend it aggregates.
+    - to:
+        - podSelector:
+            matchLabels:
+              tier: backend
+    # Memorystore and Cloud SQL.
+    - to:
+        - ipBlock:
+            cidr: 10.0.0.0/8
+      ports:
+        - protocol: TCP
+          port: 6379
+    # Google APIs, and the JWKS endpoint.
+    - to:
+        - ipBlock:
+            cidr: 199.36.153.8/30
+      ports:
+        - protocol: TCP
+          port: 443

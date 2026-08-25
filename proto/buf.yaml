@@ -1,0 +1,35 @@
+version: v2
+modules:
+  - path: .
+    name: buf.build/shany/platform
+
+lint:
+  use:
+    - STANDARD
+  except:
+    # Package names already carry the version (shany.video.v1); requiring the
+    # suffix on the directory as well is redundant here.
+    - PACKAGE_VERSION_SUFFIX
+
+    # GetVideo returns Video, not GetVideoResponse.
+    #
+    # These two rules require a distinct wrapper message per RPC. That is
+    # useful when a response might grow fields unrelated to the resource, and
+    # noise when it will not — a resource-oriented API returns the resource,
+    # which is what AIP-131 prescribes and what every client here expects.
+    # Adding a wrapper would mean every caller unwraps a single field forever.
+    #
+    # The compatibility argument for wrappers still holds and is handled
+    # instead by `buf breaking` in CI: adding a field to Video is a
+    # non-breaking change either way.
+    - RPC_RESPONSE_STANDARD_NAME
+    - RPC_REQUEST_RESPONSE_UNIQUE
+
+  # No per-line escape hatches: an exception should be a reviewed decision
+  # here, not a comment someone adds to get CI green.
+  disallow_comment_ignores: true
+
+breaking:
+  use:
+    - FILE
+  ignore_unstable_packages: true

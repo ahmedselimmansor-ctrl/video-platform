@@ -1,0 +1,88 @@
+# Build output
+dist/
+build/
+out/
+target/
+bin/
+*.class
+*.jar
+# The wrapper jar must be committed — it is how a fresh clone builds without a
+# preinstalled Gradle. The pattern needs the ** prefix: a negation containing a
+# slash is anchored to this file's directory, so a root-anchored
+# "gradle/wrapper/..." would not rescue services/jvm/ or mobile/.
+!**/gradle/wrapper/gradle-wrapper.jar
+
+# Dependencies
+node_modules/
+.pnp.*
+.venv/
+venv/
+__pycache__/
+*.egg-info/
+vendor/
+
+# Next.js
+.next/
+.turbo/
+next-env.d.ts
+
+# Android
+.gradle/
+local.properties
+*.apk
+*.aab
+captures/
+
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!*.tfvars.example
+.terraform.lock.hcl
+
+# Secrets & local config
+.env
+.env.*
+!.env.example
+*-key.json
+*.pem
+service-account*.json
+
+# Generated protobuf stubs
+**/gen/
+**/*_pb2.py
+**/*_pb2_grpc.py
+**/*.pb.go
+**/*_grpc.pb.go
+
+# Editor / OS
+.idea/
+.vscode/
+.DS_Store
+*.swp
+
+# Test output
+coverage/
+.coverage
+.pytest_cache/
+htmlcov/
+
+# Local data volumes
+deploy/data/
+
+# Gradle wrapper + local caches. The wrapper jar IS committed (it is how a
+# fresh clone builds without a preinstalled Gradle); everything else is not.
+.gradle-home/
+services/jvm/.gradle/
+mobile/.gradle/
+
+# Compiled Go binaries. `go build ./...` drops one next to its main package,
+# named after the directory, with no extension to match on — so they are
+# listed explicitly.
+/tools/dlq-replay/dlq-replay
+/tools/smoke/smoke
+
+# TypeScript incremental build cache. Machine-specific and regenerated on
+# every build; committing it causes spurious diffs and nothing else.
+*.tsbuildinfo

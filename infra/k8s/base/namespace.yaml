@@ -1,0 +1,68 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: shany
+  labels:
+    name: shany
+    # Autopilot enforces the baseline profile; `restricted` additionally
+    # requires non-root, a read-only root filesystem, and no capabilities.
+    # Every image here already satisfies it, so enforcing costs nothing and
+    # catches a regression at admission rather than in production.
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/audit: restricted
+    pod-security.kubernetes.io/warn: restricted
+---
+# Default-deny for the namespace. Every allowed path is then stated explicitly
+# in the per-service policies, so a new service is isolated by default rather
+# than reachable by default.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny
+  namespace: shany
+spec:
+  podSelector: {}
+  policyTypes:
+    - Ingress
+    - Egress
+---
+# DNS is the one universal exception: without it nothing can resolve anything,
+# including the health checks that would tell you why.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-dns
+  namespace: shany
+spec:
+  podSelector: {}
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+---
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: shany-quota
+  namespace: shany
+spec:
+  hard:
+    # A ceiling, not a target. Its job is to stop a runaway HPA or a bad
+    # resource request from consuming the whole cluster budget before anyone
+    # notices.
+    requests.cpu: "200"
+    requests.memory: 400Gi
+    limits.cpu: "400"
+    limits.memory: 800Gi
+    pods: "500"

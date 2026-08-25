@@ -1,0 +1,180 @@
+syntax = "proto3";
+
+package shany.video.v1;
+
+import "google/protobuf/timestamp.proto";
+import "shany/common/v1/common.proto";
+
+service VideoService {
+  rpc GetVideo(GetVideoRequest) returns (Video);
+  rpc BatchGetVideos(BatchGetVideosRequest) returns (BatchGetVideosResponse);
+  rpc ListChannelVideos(ListChannelVideosRequest) returns (ListChannelVideosResponse);
+
+  rpc CreateVideo(CreateVideoRequest) returns (Video);
+  rpc UpdateVideo(UpdateVideoRequest) returns (Video);
+  rpc DeleteVideo(DeleteVideoRequest) returns (DeleteVideoResponse);
+
+  // Called by transcode-service as a job progresses. Idempotent: applying the
+  // same terminal status twice is a no-op.
+  rpc UpdateVideoStatus(UpdateVideoStatusRequest) returns (Video);
+
+  // Returns manifest URLs, signed when the video is not public.
+  rpc GetPlaybackInfo(GetPlaybackInfoRequest) returns (PlaybackInfo);
+}
+
+enum VideoStatus {
+  VIDEO_STATUS_UNSPECIFIED = 0;
+  VIDEO_STATUS_DRAFT = 1;
+  VIDEO_STATUS_UPLOADING = 2;
+  VIDEO_STATUS_PROCESSING = 3;
+  VIDEO_STATUS_READY = 4;
+  VIDEO_STATUS_FAILED = 5;
+  // Removed by moderation.
+  VIDEO_STATUS_BLOCKED = 6;
+  VIDEO_STATUS_DELETED = 7;
+}
+
+message Video {
+  string video_id = 1;
+  string owner_id = 2;
+  string title = 3;
+  string description = 4;
+  shany.common.v1.Visibility visibility = 5;
+  VideoStatus status = 6;
+  int64 duration_ms = 7;
+  string category = 8;
+  repeated string tags = 9;
+  string language = 10;
+  bool age_restricted = 11;
+  bool made_for_kids = 12;
+
+  shany.common.v1.ImageSet thumbnails = 13;
+  repeated string renditions = 14;
+  int64 ladder_version = 15;
+
+  google.protobuf.Timestamp published_at = 16;
+  google.protobuf.Timestamp scheduled_at = 17;
+  google.protobuf.Timestamp created_at = 18;
+  google.protobuf.Timestamp updated_at = 19;
+
+  // Denormalised from engagement-service; approximate by design.
+  VideoStats stats = 20;
+
+  // Present when status = VIDEO_STATUS_FAILED.
+  optional string failure_reason = 21;
+}
+
+message VideoStats {
+  int64 view_count = 1;
+  int64 like_count = 2;
+  int64 dislike_count = 3;
+  int64 comment_count = 4;
+  // When these counters were last reconciled from Bigtable.
+  google.protobuf.Timestamp updated_at = 5;
+}
+
+message GetVideoRequest {
+  string video_id = 1;
+  // Set to force a strong read; otherwise a bounded-staleness read is used.
+  optional shany.common.v1.ConsistencyToken consistency = 2;
+}
+
+message BatchGetVideosRequest {
+  // Server caps this at 100 per call.
+  repeated string video_ids = 1;
+}
+
+message BatchGetVideosResponse {
+  // Missing/deleted videos are absent rather than an error.
+  map<string, Video> videos = 1;
+}
+
+message ListChannelVideosRequest {
+  string owner_id = 1;
+  shany.common.v1.PageRequest page = 2;
+  // When false, only public + ready videos are returned. The caller must be the
+  // owner (or hold a moderation scope) for true to be honoured.
+  bool include_unpublished = 3;
+}
+
+message ListChannelVideosResponse {
+  repeated Video videos = 1;
+  shany.common.v1.PageResponse page = 2;
+}
+
+message CreateVideoRequest {
+  string owner_id = 1;
+  string title = 2;
+  string description = 3;
+  shany.common.v1.Visibility visibility = 4;
+  string category = 5;
+  repeated string tags = 6;
+  string language = 7;
+  bool made_for_kids = 8;
+}
+
+message UpdateVideoRequest {
+  string video_id = 1;
+  string actor_id = 2;
+
+  // Only fields named in update_mask are applied, so a client that does not
+  // know about a newer field cannot blank it.
+  repeated string update_mask = 3;
+
+  optional string title = 4;
+  optional string description = 5;
+  optional shany.common.v1.Visibility visibility = 6;
+  optional string category = 7;
+  repeated string tags = 8;
+  optional bool age_restricted = 9;
+  optional google.protobuf.Timestamp scheduled_at = 10;
+}
+
+message DeleteVideoRequest {
+  string video_id = 1;
+  string actor_id = 2;
+}
+
+message DeleteVideoResponse {
+  bool deleted = 1;
+}
+
+message UpdateVideoStatusRequest {
+  string video_id = 1;
+  VideoStatus status = 2;
+  int64 ladder_version = 3;
+
+  // Populated on transition to READY.
+  optional string hls_manifest_url = 4;
+  optional string dash_manifest_url = 5;
+  repeated string renditions = 6;
+  optional shany.common.v1.ImageSet thumbnails = 7;
+  optional int64 duration_ms = 8;
+
+  // Populated on transition to FAILED.
+  optional string failure_reason = 9;
+}
+
+message GetPlaybackInfoRequest {
+  string video_id = 1;
+  // Empty for anonymous viewers.
+  string viewer_id = 2;
+  // Used to bind signed CDN URLs to a client network. Never logged in full.
+  string client_ip_prefix = 3;
+}
+
+message PlaybackInfo {
+  string video_id = 1;
+  string hls_manifest_url = 2;
+  string dash_manifest_url = 3;
+  repeated string renditions = 4;
+  int64 duration_ms = 5;
+  string storyboard_vtt_url = 6;
+
+  // Set when the URLs above are signed.
+  optional google.protobuf.Timestamp url_expires_at = 7;
+
+  // False when the viewer may not watch (private, blocked, age-gated).
+  bool playable = 8;
+  optional shany.common.v1.ErrorDetail denial = 9;
+}

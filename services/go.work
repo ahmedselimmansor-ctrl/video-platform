@@ -1,0 +1,9 @@
+go 1.25.0
+
+use (
+	./engagement-service
+	./feed-service
+	./pkg
+	./transcode-service
+	./upload-service
+)

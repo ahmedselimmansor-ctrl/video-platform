@@ -1,0 +1,195 @@
+# Local dependency plane.
+#
+# This brings up stand-ins for the managed services the platform uses in
+# production, so the same code paths run locally: the Bigtable and Pub/Sub
+# emulators are Google's own, and fake-gcs-server speaks the GCS resumable
+# upload protocol, so the upload flow is exercised for real rather than mocked.
+#
+#   make infra-up     start everything here
+#   make dev          run the services against it
+
+name: shany
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: shany
+      POSTGRES_PASSWORD: shany
+      # Separate databases per service, matching the "nobody reads another
+      # service's tables" rule. Same instance locally; separate instances in
+      # production.
+      POSTGRES_MULTIPLE_DATABASES: shany_identity,shany_video,shany_upload,shany_transcode,shany_engagement,shany_social
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./init/postgres-multiple-databases.sh:/docker-entrypoint-initdb.d/00-databases.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U shany"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    command:
+      # Verbose logging locally: a slow query you can see is a slow query you
+      # can fix before it reaches production.
+      - postgres
+      - -c
+      - log_statement=none
+      - -c
+      - log_min_duration_statement=200
+      - -c
+      - max_connections=200
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    command:
+      - redis-server
+      - --maxmemory
+      - 256mb
+      # allkeys-lru matches the production Memorystore policy. Everything we
+      # put in Redis is rebuildable, so evicting the coldest key is always
+      # preferable to refusing a write.
+      - --maxmemory-policy
+      - allkeys-lru
+      - --appendonly
+      - "no"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # Google's own Bigtable emulator, so the row-key design, the ReadModifyWrite
+  # increments, and the conditional-mutation dedup are all exercised locally
+  # rather than approximated.
+  bigtable:
+    image: gcr.io/google.com/cloudsdktool/google-cloud-cli:emulators
+    command: >
+      gcloud beta emulators bigtable start
+      --host-port=0.0.0.0:8086
+    ports:
+      - "8086:8086"
+
+  pubsub:
+    image: gcr.io/google.com/cloudsdktool/google-cloud-cli:emulators
+    command: >
+      gcloud beta emulators pubsub start
+      --host-port=0.0.0.0:8085
+      --project=shany-local
+    ports:
+      - "8087:8085"
+
+  # Speaks the GCS JSON API including resumable uploads, so upload-service's
+  # signed-session flow and the browser's chunked PUTs work end to end.
+  gcs:
+    image: fsouza/fake-gcs-server:latest
+    command:
+      - -scheme
+      - http
+      - -port
+      - "4443"
+      - -external-url
+      - http://localhost:4443
+      - -backend
+      - memory
+    ports:
+      - "4443:4443"
+
+  # Creates the buckets the services expect, then exits. A one-shot init
+  # container keeps the bucket layout in code rather than in a README step
+  # everyone forgets.
+  gcs-init:
+    image: curlimages/curl:latest
+    depends_on:
+      - gcs
+    entrypoint:
+      - sh
+      - -c
+      - |
+        sleep 3
+        for bucket in shany-uploads-dev shany-media-dev; do
+          curl -s -X POST "http://gcs:4443/storage/v1/b?project=shany-local" \
+            -H 'Content-Type: application/json' \
+            -d "{\"name\":\"$$bucket\"}" || true
+        done
+        echo "buckets ready"
+    restart: "no"
+
+  # Seeds topics and subscriptions so a consumer does not fail on startup
+  # against an empty emulator.
+  pubsub-init:
+    image: gcr.io/google.com/cloudsdktool/google-cloud-cli:emulators
+    depends_on:
+      - pubsub
+    environment:
+      PUBSUB_EMULATOR_HOST: pubsub:8085
+      PUBSUB_PROJECT_ID: shany-local
+    entrypoint:
+      - sh
+      - -c
+      - |
+        sleep 5
+        python3 - <<'PY'
+        import os
+        from google.cloud import pubsub_v1
+
+        project = os.environ["PUBSUB_PROJECT_ID"]
+        publisher = pubsub_v1.PublisherClient()
+        subscriber = pubsub_v1.SubscriberClient()
+
+        topics = [
+            "video.uploaded", "video.transcoded", "engagement.view",
+            "engagement.reaction", "user.subscribed",
+        ]
+        subs = {
+            "video-uploaded-sub": "video.uploaded",
+            "video-transcoded-video-sub": "video.transcoded",
+            "video-transcoded-feed-sub": "video.transcoded",
+            "video-transcoded-notify-sub": "video.transcoded",
+            "engagement-view-sub": "engagement.view",
+            "user-subscribed-notify-sub": "user.subscribed",
+        }
+
+        for name in topics:
+            path = publisher.topic_path(project, name)
+            try:
+                publisher.create_topic(request={"name": path})
+            except Exception:
+                pass
+            # Every topic gets its DLQ locally too, so the dead-letter path is
+            # testable without deploying.
+            try:
+                publisher.create_topic(request={"name": publisher.topic_path(project, name + ".dlq")})
+            except Exception:
+                pass
+
+        for sub, topic in subs.items():
+            try:
+                subscriber.create_subscription(request={
+                    "name": subscriber.subscription_path(project, sub),
+                    "topic": publisher.topic_path(project, topic),
+                })
+            except Exception:
+                pass
+
+        print("pubsub topics and subscriptions ready")
+        PY
+    restart: "no"
+
+  # Jaeger for local trace inspection. Production uses Cloud Trace, but the
+  # OpenTelemetry exporters are identical, so a trace that looks right here
+  # looks right there.
+  jaeger:
+    image: jaegertracing/all-in-one:1.62
+    environment:
+      COLLECTOR_OTLP_ENABLED: "true"
+    ports:
+      - "16686:16686" # UI
+      - "4317:4317"   # OTLP gRPC
+      - "4318:4318"   # OTLP HTTP
+
+volumes:
+  postgres-data:

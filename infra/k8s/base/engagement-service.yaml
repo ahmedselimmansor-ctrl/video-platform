@@ -1,0 +1,282 @@
+# engagement-service: the hottest write path in the platform.
+#
+# Everything here is shaped by that — the replica floor, the scaling signal,
+# the topology spread, and the disruption budget all exist so that a deploy,
+# a zone loss, or a traffic spike does not drop view beacons.
+
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: engagement-service
+  namespace: shany
+  annotations:
+    # Workload Identity: this KSA maps to a Google service account with exactly
+    # the Bigtable permissions this service needs, and no JSON key exists.
+    iam.gke.io/gcp-service-account: shany-engagement-service@PROJECT_ID.iam.gserviceaccount.com
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: engagement-service
+  namespace: shany
+  labels:
+    app: engagement-service
+spec:
+  replicas: 3
+  revisionHistoryLimit: 3
+
+  selector:
+    matchLabels:
+      app: engagement-service
+
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      # Never go below the current replica count during a rollout. On the
+      # hottest path, a deploy that briefly removes capacity is a deploy that
+      # briefly drops writes.
+      maxUnavailable: 0
+      maxSurge: 25%
+
+  template:
+    metadata:
+      labels:
+        app: engagement-service
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8085"
+        prometheus.io/path: /metrics
+
+    spec:
+      serviceAccountName: engagement-service
+
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        fsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+
+      # Spread across zones, then across nodes. A zone loss should cost a third
+      # of capacity, not all of it.
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: topology.kubernetes.io/zone
+          whenUnsatisfiable: DoNotSchedule
+          labelSelector:
+            matchLabels:
+              app: engagement-service
+        - maxSkew: 2
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app: engagement-service
+
+      containers:
+        - name: engagement-service
+          image: us-central1-docker.pkg.dev/PROJECT_ID/shany/engagement-service:latest
+          imagePullPolicy: IfNotPresent
+
+          ports:
+            - name: http
+              containerPort: 8085
+            - name: grpc
+              containerPort: 9085
+
+          env:
+            - name: HTTP_PORT
+              value: "8085"
+            - name: GRPC_PORT
+              value: "9085"
+            - name: LOG_FORMAT
+              value: json
+            - name: GCP_PROJECT_ID
+              valueFrom:
+                configMapKeyRef: { name: shany-config, key: project_id }
+            - name: BIGTABLE_INSTANCE
+              valueFrom:
+                configMapKeyRef: { name: shany-config, key: bigtable_instance }
+            - name: ENV
+              valueFrom:
+                configMapKeyRef: { name: shany-config, key: environment }
+
+          resources:
+            requests:
+              cpu: 500m
+              memory: 256Mi
+            limits:
+              # No CPU limit. Throttling a latency-sensitive Go service at its
+              # limit adds tail latency for no benefit — the request is what
+              # the scheduler uses, and the HPA handles sustained load.
+              memory: 512Mi
+
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+
+          # Liveness answers "is this process wedged". It deliberately checks
+          # no dependencies: a Bigtable blip must not restart every pod at once.
+          livenessProbe:
+            httpGet: { path: /healthz, port: http }
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            timeoutSeconds: 2
+            failureThreshold: 3
+
+          # Readiness answers "should traffic come here", and does check
+          # dependencies.
+          readinessProbe:
+            httpGet: { path: /readyz, port: http }
+            initialDelaySeconds: 3
+            periodSeconds: 5
+            timeoutSeconds: 2
+            failureThreshold: 2
+
+          # Startup probe gives a slow first connection room without forcing a
+          # long initialDelaySeconds on the liveness probe, which would delay
+          # restarting a genuinely wedged pod later.
+          startupProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 2
+            failureThreshold: 30
+
+          lifecycle:
+            preStop:
+              exec:
+                # Sleep before shutdown so the load balancer stops sending new
+                # requests before the listener closes. Without this pause,
+                # in-flight LB traffic hits a closed socket and every deploy
+                # produces a burst of 502s.
+                command: ["/bin/sh", "-c", "sleep 5"]
+
+      terminationGracePeriodSeconds: 45
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: engagement-service
+  namespace: shany
+spec:
+  type: ClusterIP
+  selector:
+    app: engagement-service
+  ports:
+    - name: http
+      port: 8085
+      targetPort: http
+    - name: grpc
+      port: 9085
+      targetPort: grpc
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: engagement-service
+  namespace: shany
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: engagement-service
+
+  minReplicas: 3
+  maxReplicas: 100
+
+  metrics:
+    # Requests per pod is a leading indicator. CPU is not: a service that is
+    # latency-bound on a datastore call sits at low CPU while its queue grows,
+    # so CPU-based scaling adds pods only after the SLO has been missed.
+    - type: Pods
+      pods:
+        metric:
+          name: http_requests_per_second
+        target:
+          type: AverageValue
+          averageValue: "500"
+
+    # CPU stays as a guardrail for the case where the service is genuinely
+    # compute-bound.
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 70
+
+  behavior:
+    scaleUp:
+      # React fast. Under-provisioning the hottest write path costs data.
+      stabilizationWindowSeconds: 30
+      policies:
+        - type: Percent
+          value: 100
+          periodSeconds: 30
+        - type: Pods
+          value: 10
+          periodSeconds: 30
+      selectPolicy: Max
+
+    scaleDown:
+      # Scale down slowly. Traffic is bursty, and thrashing between 10 and 30
+      # pods costs more in cold starts than the idle capacity saves.
+      stabilizationWindowSeconds: 300
+      policies:
+        - type: Percent
+          value: 10
+          periodSeconds: 60
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: engagement-service
+  namespace: shany
+spec:
+  # minAvailable as a percentage, not a fixed count: a fixed count that made
+  # sense at 3 replicas silently permits draining 90% of the fleet at 30.
+  minAvailable: 75%
+  selector:
+    matchLabels:
+      app: engagement-service
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: engagement-service
+  namespace: shany
+spec:
+  podSelector:
+    matchLabels:
+      app: engagement-service
+
+  policyTypes:
+    - Ingress
+    - Egress
+
+  ingress:
+    # Only the gateway and the feed service may call this. Nothing else in the
+    # namespace has a reason to, and stating that explicitly means a future
+    # service cannot start depending on it by accident.
+    - from:
+        - podSelector:
+            matchLabels:
+              app: api-gateway
+        - podSelector:
+            matchLabels:
+              app: feed-service
+      ports:
+        - protocol: TCP
+          port: 8085
+        - protocol: TCP
+          port: 9085
+
+  egress:
+    # Google APIs (Bigtable) over Private Google Access.
+    - to:
+        - ipBlock:
+            cidr: 199.36.153.8/30
+      ports:
+        - protocol: TCP
+          port: 443

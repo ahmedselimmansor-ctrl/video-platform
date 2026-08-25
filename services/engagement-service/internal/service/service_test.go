@@ -1,0 +1,291 @@
+package service
+
+import (
+	"context"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/shany-app/shany/services/engagement-service/internal/domain"
+	"github.com/shany-app/shany/services/engagement-service/internal/store"
+)
+
+func newService() (*Service, *store.Memory) {
+	st := store.NewMemory()
+	return New(st, Options{}), st
+}
+
+func view(eventID string, watchMS int64) domain.ViewEvent {
+	return domain.ViewEvent{
+		EventID:    eventID,
+		VideoID:    "video-1",
+		UserID:     "user-1",
+		SessionID:  "sess-1",
+		WatchMS:    watchMS,
+		OccurredAt: time.Date(2026, 8, 24, 12, 0, 0, 0, time.UTC),
+	}
+}
+
+func TestRecordViewIncrementsCounter(t *testing.T) {
+	svc, _ := newService()
+	ctx := context.Background()
+
+	counted, err := svc.RecordView(ctx, view("e1", 10_000))
+	if err != nil {
+		t.Fatalf("record view: %v", err)
+	}
+	if !counted {
+		t.Fatal("a 10s watch should count as a view")
+	}
+
+	c, _ := svc.GetCounters(ctx, "video-1")
+	if c.ViewCount != 1 {
+		t.Fatalf("view count: got %d, want 1", c.ViewCount)
+	}
+}
+
+// This is the whole reason event IDs exist: Pub/Sub is at-least-once.
+func TestRecordViewIsIdempotentAcrossRedelivery(t *testing.T) {
+	svc, _ := newService()
+	ctx := context.Background()
+
+	for i := 0; i < 5; i++ {
+		if _, err := svc.RecordView(ctx, view("same-event", 10_000)); err != nil {
+			t.Fatalf("delivery %d: %v", i, err)
+		}
+	}
+
+	c, _ := svc.GetCounters(ctx, "video-1")
+	if c.ViewCount != 1 {
+		t.Fatalf("five redeliveries of one event should count once, got %d", c.ViewCount)
+	}
+}
+
+// Concurrent redelivery is the case a read-then-write dedup check gets wrong.
+func TestRecordViewDedupIsAtomicUnderConcurrency(t *testing.T) {
+	svc, _ := newService()
+	ctx := context.Background()
+
+	var wg sync.WaitGroup
+	wg.Add(16)
+	for i := 0; i < 16; i++ {
+		go func() {
+			defer wg.Done()
+			_, _ = svc.RecordView(ctx, view("racy-event", 10_000))
+		}()
+	}
+	wg.Wait()
+
+	c, _ := svc.GetCounters(ctx, "video-1")
+	if c.ViewCount != 1 {
+		t.Fatalf("concurrent deliveries of one event should count once, got %d", c.ViewCount)
+	}
+}
+
+func TestShortPlaysDoNotCountAsViews(t *testing.T) {
+	svc, st := newService()
+	ctx := context.Background()
+
+	counted, err := svc.RecordView(ctx, view("e-scrub", 1_200))
+	if err != nil {
+		t.Fatalf("record view: %v", err)
+	}
+	if counted {
+		t.Error("a 1.2s scrub should not count as a view")
+	}
+
+	c, _ := svc.GetCounters(ctx, "video-1")
+	if c.ViewCount != 0 {
+		t.Errorf("view count: got %d, want 0", c.ViewCount)
+	}
+	// It should still be recorded as quality signal, though.
+	if n := st.SampleCount("video-1", view("", 0).OccurredAt); n != 1 {
+		t.Errorf("short plays should still produce a time-series sample, got %d", n)
+	}
+}
+
+func TestRecordViewRejectsEventWithoutID(t *testing.T) {
+	svc, _ := newService()
+	ev := view("", 10_000)
+	if _, err := svc.RecordView(context.Background(), ev); err != domain.ErrMissingEventID {
+		t.Fatalf("expected ErrMissingEventID, got %v", err)
+	}
+}
+
+func TestSetReactionMovesCountBetweenBuckets(t *testing.T) {
+	svc, _ := newService()
+	ctx := context.Background()
+
+	c, err := svc.SetReaction(ctx, "user-1", "video-1", domain.ReactionLike)
+	if err != nil {
+		t.Fatalf("like: %v", err)
+	}
+	if c.LikeCount != 1 || c.DislikeCount != 0 {
+		t.Fatalf("after like: likes=%d dislikes=%d", c.LikeCount, c.DislikeCount)
+	}
+
+	// Switching must move the count, not inflate both.
+	c, err = svc.SetReaction(ctx, "user-1", "video-1", domain.ReactionDislike)
+	if err != nil {
+		t.Fatalf("dislike: %v", err)
+	}
+	if c.LikeCount != 0 || c.DislikeCount != 1 {
+		t.Fatalf("after switch: likes=%d dislikes=%d, want 0/1", c.LikeCount, c.DislikeCount)
+	}
+
+	c, err = svc.SetReaction(ctx, "user-1", "video-1", domain.ReactionNone)
+	if err != nil {
+		t.Fatalf("clear: %v", err)
+	}
+	if c.LikeCount != 0 || c.DislikeCount != 0 {
+		t.Fatalf("after clear: likes=%d dislikes=%d, want 0/0", c.LikeCount, c.DislikeCount)
+	}
+}
+
+// Set membership is what makes this safe to replay; a naive +1 would not be.
+func TestSetReactionIsIdempotent(t *testing.T) {
+	svc, _ := newService()
+	ctx := context.Background()
+
+	for i := 0; i < 5; i++ {
+		if _, err := svc.SetReaction(ctx, "user-1", "video-1", domain.ReactionLike); err != nil {
+			t.Fatalf("attempt %d: %v", i, err)
+		}
+	}
+	c, _ := svc.GetCounters(ctx, "video-1")
+	if c.LikeCount != 1 {
+		t.Fatalf("five identical likes should count once, got %d", c.LikeCount)
+	}
+}
+
+func TestReactionsFromDifferentUsersAccumulate(t *testing.T) {
+	svc, _ := newService()
+	ctx := context.Background()
+
+	for _, u := range []string{"user-1", "user-2", "user-3"} {
+		if _, err := svc.SetReaction(ctx, u, "video-1", domain.ReactionLike); err != nil {
+			t.Fatalf("%s: %v", u, err)
+		}
+	}
+	c, _ := svc.GetCounters(ctx, "video-1")
+	if c.LikeCount != 3 {
+		t.Fatalf("like count: got %d, want 3", c.LikeCount)
+	}
+}
+
+// Withdrawing a reaction that was never applied must not drive a counter
+// negative — a negative like count is always visible and always wrong.
+func TestCountersNeverGoNegative(t *testing.T) {
+	svc, _ := newService()
+	ctx := context.Background()
+
+	if _, err := svc.SetReaction(ctx, "user-1", "video-1", domain.ReactionNone); err != nil {
+		t.Fatalf("clear: %v", err)
+	}
+	c, _ := svc.GetCounters(ctx, "video-1")
+	if c.LikeCount < 0 || c.DislikeCount < 0 {
+		t.Fatalf("counters went negative: likes=%d dislikes=%d", c.LikeCount, c.DislikeCount)
+	}
+}
+
+func TestSaveProgressClampsAndDetectsCompletion(t *testing.T) {
+	svc, _ := newService()
+	ctx := context.Background()
+
+	p, err := svc.SaveProgress(ctx, "user-1", "video-1", 95_000, 100_000)
+	if err != nil {
+		t.Fatalf("save: %v", err)
+	}
+	if !p.Completed {
+		t.Error("95% watched should be marked complete")
+	}
+
+	// A position past the end is a client bug; clamp rather than store it.
+	p, err = svc.SaveProgress(ctx, "user-1", "video-2", 500_000, 100_000)
+	if err != nil {
+		t.Fatalf("save: %v", err)
+	}
+	if p.PositionMS != 100_000 {
+		t.Errorf("position should be clamped to the duration, got %d", p.PositionMS)
+	}
+
+	p, err = svc.SaveProgress(ctx, "user-1", "video-3", -50, 100_000)
+	if err != nil {
+		t.Fatalf("save: %v", err)
+	}
+	if p.PositionMS != 0 {
+		t.Errorf("negative position should clamp to 0, got %d", p.PositionMS)
+	}
+}
+
+// An unwatched video is position zero, not an error — the watch page asks for
+// progress on every load and must not have to special-case a 404.
+func TestGetProgressForUnwatchedVideo(t *testing.T) {
+	svc, _ := newService()
+
+	p, err := svc.GetProgress(context.Background(), "user-1", "never-watched")
+	if err != nil {
+		t.Fatalf("unwatched video should not error: %v", err)
+	}
+	if p.PositionMS != 0 || p.Completed {
+		t.Errorf("expected a zero-value progress, got %+v", p)
+	}
+}
+
+func TestListHistoryIsNewestFirstAndPages(t *testing.T) {
+	st := store.NewMemory()
+	base := time.Date(2026, 8, 24, 12, 0, 0, 0, time.UTC)
+	clock := base
+	svc := New(st, Options{Now: func() time.Time { return clock }})
+	ctx := context.Background()
+
+	for i := 0; i < 5; i++ {
+		clock = base.Add(time.Duration(i) * time.Minute)
+		if _, err := svc.SaveProgress(ctx, "user-1", videoIDFor(i), 1000, 100_000); err != nil {
+			t.Fatalf("save %d: %v", i, err)
+		}
+	}
+
+	page1, cursor, err := svc.ListHistory(ctx, "user-1", 2, "")
+	if err != nil {
+		t.Fatalf("list: %v", err)
+	}
+	if len(page1) != 2 {
+		t.Fatalf("expected 2 items, got %d", len(page1))
+	}
+	if page1[0].VideoID != videoIDFor(4) {
+		t.Errorf("newest first: got %s, want %s", page1[0].VideoID, videoIDFor(4))
+	}
+	if cursor == "" {
+		t.Fatal("expected a cursor for the next page")
+	}
+
+	page2, _, err := svc.ListHistory(ctx, "user-1", 2, cursor)
+	if err != nil {
+		t.Fatalf("list page 2: %v", err)
+	}
+	if len(page2) != 2 {
+		t.Fatalf("expected 2 items on page 2, got %d", len(page2))
+	}
+	// Pages must not overlap.
+	if page2[0].VideoID == page1[1].VideoID {
+		t.Error("page 2 repeated the last item of page 1")
+	}
+}
+
+func TestBatchGetCountersRejectsOversizedBatch(t *testing.T) {
+	svc, _ := newService()
+	ids := make([]string, 101)
+	for i := range ids {
+		ids[i] = videoIDFor(i)
+	}
+	// Silently truncating would render a page with missing counters and no
+	// signal that anything was dropped.
+	if _, err := svc.BatchGetCounters(context.Background(), ids); err == nil {
+		t.Fatal("expected an oversized batch to be rejected")
+	}
+}
+
+func videoIDFor(i int) string {
+	return "video-" + string(rune('a'+i%26)) + string(rune('0'+i/26))
+}

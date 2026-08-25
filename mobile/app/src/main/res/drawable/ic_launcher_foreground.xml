@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  A play triangle on the adaptive-icon canvas.
+
+  The 108dp viewport is the adaptive-icon standard: the outer 18dp on each side
+  is reserved for the launcher's mask and parallax, so the artwork stays inside
+  the middle 72dp or it gets clipped on round-icon devices.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M44,38 L44,70 L72,54 Z" />
+</vector>

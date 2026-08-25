@@ -1,0 +1,68 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: shany
+
+resources:
+  - ../../base
+
+configMapGenerator:
+  - name: shany-config
+    behavior: merge
+    literals:
+      - environment=prod
+      - project_id=shany-prod
+      - bigtable_instance=shany-prod
+      - media_bucket_uri=gs://shany-media-prod
+      - cors_origins=https://shany.app
+
+images:
+  - name: us-central1-docker.pkg.dev/PROJECT_ID/shany/api-gateway
+    newName: us-central1-docker.pkg.dev/shany-prod/shany/api-gateway
+  - name: us-central1-docker.pkg.dev/PROJECT_ID/shany/engagement-service
+    newName: us-central1-docker.pkg.dev/shany-prod/shany/engagement-service
+  - name: us-central1-docker.pkg.dev/PROJECT_ID/shany/transcode-service
+    newName: us-central1-docker.pkg.dev/shany-prod/shany/transcode-service
+
+patches:
+  # Higher floors in production. minReplicas is not a cost lever here — it is
+  # what keeps a traffic spike from arriving faster than the HPA can react.
+  - target:
+      kind: HorizontalPodAutoscaler
+      name: api-gateway
+    patch: |-
+      - op: replace
+        path: /spec/minReplicas
+        value: 10
+  - target:
+      kind: HorizontalPodAutoscaler
+      name: engagement-service
+    patch: |-
+      - op: replace
+        path: /spec/minReplicas
+        value: 6
+
+  # The Workload Identity annotation has to name the real project.
+  - target:
+      kind: ServiceAccount
+    patch: |-
+      - op: replace
+        path: /metadata/annotations/iam.gke.io~1gcp-service-account
+        value: PLACEHOLDER
+
+replacements:
+  # Rewrites each ServiceAccount annotation to the production project, so the
+  # placeholder above never reaches a cluster.
+  - source:
+      kind: ConfigMap
+      name: shany-config
+      fieldPath: data.project_id
+    targets:
+      - select:
+          kind: ServiceAccount
+        fieldPaths:
+          - metadata.annotations.[iam.gke.io/gcp-service-account]
+        options:
+          delimiter: '@'
+          index: 1
+          create: false

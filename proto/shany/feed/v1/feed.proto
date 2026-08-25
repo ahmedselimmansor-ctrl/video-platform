@@ -1,0 +1,110 @@
+syntax = "proto3";
+
+package shany.feed.v1;
+
+import "google/protobuf/timestamp.proto";
+import "shany/common/v1/common.proto";
+
+service FeedService {
+  // Server-streaming so the client can render the first cards while the tail is
+  // still being assembled.
+  rpc GetHomeFeed(GetHomeFeedRequest) returns (stream FeedItem);
+
+  rpc GetSubscriptionFeed(GetSubscriptionFeedRequest) returns (GetSubscriptionFeedResponse);
+  rpc GetTrending(GetTrendingRequest) returns (GetTrendingResponse);
+
+  // Called on video.transcoded. Chooses write-fanout or read-fanout based on
+  // the channel's subscriber count; see docs/02-data-model.md#fan-out-strategy.
+  rpc FanOut(FanOutRequest) returns (FanOutResponse);
+
+  rpc Subscribe(SubscribeRequest) returns (SubscribeResponse);
+  rpc Unsubscribe(UnsubscribeRequest) returns (SubscribeResponse);
+}
+
+// Why an item is in the feed — surfaced in the UI ("Because you watched…") and
+// used offline to evaluate recommendation quality.
+enum FeedReason {
+  FEED_REASON_UNSPECIFIED = 0;
+  FEED_REASON_SUBSCRIPTION = 1;
+  FEED_REASON_RECOMMENDED = 2;
+  FEED_REASON_TRENDING = 3;
+  FEED_REASON_CONTINUE_WATCHING = 4;
+  FEED_REASON_SIMILAR_TO_WATCHED = 5;
+}
+
+// Denormalised enough to render a card without a metadata round-trip.
+message FeedItem {
+  string video_id = 1;
+  string owner_id = 2;
+  string owner_handle = 3;
+  string owner_display_name = 4;
+  string owner_avatar_url = 5;
+  string title = 6;
+  shany.common.v1.ImageSet thumbnails = 7;
+  int64 duration_ms = 8;
+  int64 view_count = 9;
+  google.protobuf.Timestamp published_at = 10;
+  FeedReason reason = 11;
+  // Ranking score, for debugging and offline evaluation. Not shown to users.
+  double score = 12;
+  // Resume point when reason = CONTINUE_WATCHING.
+  optional int64 progress_ms = 13;
+}
+
+message GetHomeFeedRequest {
+  // Empty for anonymous viewers — falls back to trending for their country.
+  string user_id = 1;
+  shany.common.v1.PageRequest page = 2;
+  string country = 3;
+}
+
+message GetSubscriptionFeedRequest {
+  string user_id = 1;
+  shany.common.v1.PageRequest page = 2;
+}
+
+message GetSubscriptionFeedResponse {
+  repeated FeedItem items = 1;
+  shany.common.v1.PageResponse page = 2;
+}
+
+message GetTrendingRequest {
+  string country = 1;
+  string category = 2;
+  shany.common.v1.PageRequest page = 3;
+}
+
+message GetTrendingResponse {
+  repeated FeedItem items = 1;
+  shany.common.v1.PageResponse page = 2;
+}
+
+message FanOutRequest {
+  string video_id = 1;
+  string owner_id = 2;
+  google.protobuf.Timestamp published_at = 3;
+}
+
+message FanOutResponse {
+  // 0 when the channel exceeded the write-fanout threshold and read-fanout was
+  // used instead.
+  int64 subscribers_written = 1;
+  bool used_read_fanout = 2;
+}
+
+message SubscribeRequest {
+  string subscriber_id = 1;
+  string channel_id = 2;
+  // all | personalised | none
+  string notify = 3;
+}
+
+message SubscribeResponse {
+  bool subscribed = 1;
+  int64 subscriber_count = 2;
+}
+
+message UnsubscribeRequest {
+  string subscriber_id = 1;
+  string channel_id = 2;
+}

@@ -1,0 +1,223 @@
+# transcode-service: a Pub/Sub consumer, not a request/response service.
+#
+# The distinction drives everything below. It receives no ingress traffic, so
+# it has no Service. It scales on subscription backlog rather than CPU, because
+# an IO-bound consumer sits at low CPU while its backlog grows. And its
+# graceful shutdown is long, because a message in flight represents a
+# transcode job that must not be abandoned halfway.
+
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: transcode-service
+  namespace: shany
+  annotations:
+    iam.gke.io/gcp-service-account: shany-transcode-service@PROJECT_ID.iam.gserviceaccount.com
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: transcode-service
+  namespace: shany
+  labels:
+    app: transcode-service
+spec:
+  replicas: 2
+  revisionHistoryLimit: 3
+
+  selector:
+    matchLabels:
+      app: transcode-service
+
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      # A consumer can tolerate briefly reduced capacity — the backlog absorbs
+      # it — so a cheaper rollout is fine here where it would not be on the
+      # watch path.
+      maxUnavailable: 1
+      maxSurge: 1
+
+  template:
+    metadata:
+      labels:
+        app: transcode-service
+
+    spec:
+      serviceAccountName: transcode-service
+
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        fsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+
+      containers:
+        - name: transcode-service
+          image: us-central1-docker.pkg.dev/PROJECT_ID/shany/transcode-service:latest
+
+          ports:
+            - name: http
+              containerPort: 8084
+
+          env:
+            - name: HTTP_PORT
+              value: "8084"
+            - name: LOG_FORMAT
+              value: json
+            - name: GCP_PROJECT_ID
+              valueFrom:
+                configMapKeyRef: { name: shany-config, key: project_id }
+            - name: MEDIA_BUCKET_URI
+              valueFrom:
+                configMapKeyRef: { name: shany-config, key: media_bucket_uri }
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef: { name: shany-db, key: transcode_url }
+
+            # Bounded in-flight work. This is the backpressure mechanism: a
+            # saturated pod stops leasing, the backlog grows, and the HPA scales
+            # on that. Without a bound, a pod accepts everything, buffers it,
+            # and gets OOM-killed — which loses the buffer and turns a slowdown
+            # into data loss.
+            - name: PUBSUB_MAX_OUTSTANDING
+              value: "50"
+            - name: PUBSUB_MAX_OUTSTANDING_BYTES
+              value: "67108864"
+
+          resources:
+            requests:
+              cpu: 250m
+              # ffprobe reads container metadata from large objects; the working
+              # set is small but the buffers are not free.
+              memory: 512Mi
+            limits:
+              memory: 1Gi
+
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+
+          volumeMounts:
+            # ffprobe needs somewhere to write, and the root filesystem is
+            # read-only. An emptyDir with a size limit keeps a runaway temp file
+            # from filling the node.
+            - name: tmp
+              mountPath: /tmp
+
+          livenessProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 15
+            failureThreshold: 3
+
+          readinessProbe:
+            httpGet: { path: /readyz, port: http }
+            periodSeconds: 10
+
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 2Gi
+
+      # Long grace period: a message being processed represents a transcode
+      # submission, and killing the pod mid-flight means the message is
+      # redelivered and the work redone. The handler is idempotent, so this is
+      # about efficiency rather than correctness — but it is real money.
+      terminationGracePeriodSeconds: 120
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: transcode-service
+  namespace: shany
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: transcode-service
+
+  minReplicas: 2
+  maxReplicas: 50
+
+  metrics:
+    # Backlog depth, not CPU. This service spends its time waiting on the
+    # Transcoder API and on GCS; its CPU stays flat while a thousand uploads
+    # queue up behind it.
+    - type: External
+      external:
+        metric:
+          name: pubsub.googleapis.com|subscription|num_undelivered_messages
+          selector:
+            matchLabels:
+              resource.labels.subscription_id: video-uploaded-sub
+        target:
+          type: AverageValue
+          averageValue: "1000"
+
+  behavior:
+    scaleUp:
+      stabilizationWindowSeconds: 60
+      policies:
+        - type: Percent
+          value: 100
+          periodSeconds: 60
+    scaleDown:
+      # Ten minutes. A backlog that just drained is often about to refill, and
+      # a consumer that scales down immediately spends its life cold-starting.
+      stabilizationWindowSeconds: 600
+      policies:
+        - type: Pods
+          value: 2
+          periodSeconds: 120
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: transcode-service
+  namespace: shany
+spec:
+  # One pod at a time. A consumer's availability requirement is much softer
+  # than the watch path's — the backlog is the buffer.
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      app: transcode-service
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: transcode-service
+  namespace: shany
+spec:
+  podSelector:
+    matchLabels:
+      app: transcode-service
+
+  policyTypes:
+    - Ingress
+    - Egress
+
+  ingress:
+    # Probes only. Nothing in the mesh calls this service; it pulls its own work.
+    - ports:
+        - protocol: TCP
+          port: 8084
+
+  egress:
+    # Google APIs: Pub/Sub, Transcoder, GCS.
+    - to:
+        - ipBlock:
+            cidr: 199.36.153.8/30
+      ports:
+        - protocol: TCP
+          port: 443
+    # Cloud SQL for job state.
+    - to:
+        - ipBlock:
+            cidr: 10.0.0.0/8
+      ports:
+        - protocol: TCP
+          port: 5432

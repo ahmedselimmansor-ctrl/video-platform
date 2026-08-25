@@ -1,0 +1,34 @@
+spring:
+  datasource:
+    # H2 in PostgreSQL compatibility mode keeps the unit tests fast. The
+    # integration suite runs against real Postgres via Testcontainers, because
+    # H2's compatibility mode does not cover partial indexes or the SQL these
+    # migrations actually use.
+    url: jdbc:h2:mem:identity;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1
+    driver-class-name: org.h2.Driver
+    username: sa
+    password: ""
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.H2Dialect
+  flyway:
+    enabled: false
+  data:
+    redis:
+      url: redis://localhost:6379
+
+shany:
+  token:
+    issuer: https://test.shany.app
+    audience: shany-api-test
+    access-token-ttl: 15m
+    refresh-token-ttl: 30d
+    # No key configured, so KeyProvider generates an ephemeral pair per run.
+
+logging:
+  level:
+    root: warn
+    app.shany: debug

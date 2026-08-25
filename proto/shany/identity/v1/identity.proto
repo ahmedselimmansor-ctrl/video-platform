@@ -1,0 +1,103 @@
+syntax = "proto3";
+
+package shany.identity.v1;
+
+import "google/protobuf/timestamp.proto";
+import "shany/common/v1/common.proto";
+
+service IdentityService {
+  // Validates an access token. The gateway verifies JWT signatures locally with
+  // a cached JWKS; this RPC is the authoritative path used for revocation
+  // checks and by services that receive a token directly.
+  rpc ValidateToken(ValidateTokenRequest) returns (ValidateTokenResponse);
+
+  rpc GetUser(GetUserRequest) returns (User);
+
+  // Batched to avoid N+1 lookups when rendering comment threads or feeds.
+  rpc BatchGetUsers(BatchGetUsersRequest) returns (BatchGetUsersResponse);
+
+  // Authorization is re-checked by the resource owner, never only at the edge.
+  rpc CheckPermission(CheckPermissionRequest) returns (CheckPermissionResponse);
+}
+
+enum Role {
+  ROLE_UNSPECIFIED = 0;
+  ROLE_VIEWER = 1;
+  ROLE_CREATOR = 2;
+  ROLE_MODERATOR = 3;
+  ROLE_ADMIN = 4;
+}
+
+enum UserStatus {
+  USER_STATUS_UNSPECIFIED = 0;
+  USER_STATUS_ACTIVE = 1;
+  USER_STATUS_SUSPENDED = 2;
+  USER_STATUS_DELETED = 3;
+}
+
+message User {
+  string user_id = 1;
+  string handle = 2;
+  string display_name = 3;
+  string avatar_url = 4;
+  string banner_url = 5;
+  string bio = 6;
+  string country = 7;
+  Role role = 8;
+  UserStatus status = 9;
+  int64 subscriber_count = 10;
+  bool verified = 11;
+  google.protobuf.Timestamp created_at = 12;
+
+  // Never populated for cross-user reads; present only when the caller is the
+  // subject or holds an admin scope.
+  optional string email = 13;
+  optional bool email_verified = 14;
+}
+
+message ValidateTokenRequest {
+  string access_token = 1;
+}
+
+message ValidateTokenResponse {
+  bool valid = 1;
+  string user_id = 2;
+  Role role = 3;
+  repeated string scopes = 4;
+  google.protobuf.Timestamp expires_at = 5;
+
+  // Populated when valid = false.
+  optional shany.common.v1.ErrorDetail error = 6;
+}
+
+message GetUserRequest {
+  oneof key {
+    string user_id = 1;
+    string handle = 2;
+  }
+}
+
+message BatchGetUsersRequest {
+  // Server caps this at 200 per call.
+  repeated string user_ids = 1;
+}
+
+message BatchGetUsersResponse {
+  // Keyed by user_id. Missing or deleted users are simply absent — a partial
+  // result is better than failing the whole feed render.
+  map<string, User> users = 1;
+}
+
+message CheckPermissionRequest {
+  string user_id = 1;
+  // e.g. "video:delete"
+  string action = 2;
+  // e.g. "video/9a2b-..."
+  string resource = 3;
+}
+
+message CheckPermissionResponse {
+  bool allowed = 1;
+  // Which rule decided, for audit logging.
+  string reason = 2;
+}

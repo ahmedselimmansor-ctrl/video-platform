@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+
+    <!--
+      The Activity is fully Compose, so this theme only has to cover the window
+      before the first frame renders. Getting it wrong shows as a white flash on
+      a dark-themed device every time the app launches.
+
+      Material3.DayNight.NoActionBar: no action bar (Compose draws its own), and
+      the background follows the system setting.
+    -->
+    <style name="Theme.Shany" parent="Theme.Material3.DayNight.NoActionBar">
+        <!-- Edge-to-edge: the Activity draws behind the system bars, so they
+             must be transparent or the video player gets letterboxed by them. -->
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">?attr/isLightTheme</item>
+        <item name="android:enforceNavigationBarContrast" tools:targetApi="29">false</item>
+        <item name="android:enforceStatusBarContrast" tools:targetApi="29">false</item>
+    </style>
+</resources>

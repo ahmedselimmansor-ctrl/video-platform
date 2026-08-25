@@ -1,0 +1,375 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# A new push supersedes an in-flight run on the same branch. Without this, a
+# busy PR queues five identical builds and the useful one waits behind them.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  # Contracts first: everything else compiles against these stubs, so a broken
+  # proto should fail in seconds rather than after four language toolchains
+  # have each spent a minute discovering it.
+  proto:
+    name: Protobuf contracts
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # buf breaking needs the base branch to diff against.
+          fetch-depth: 0
+
+      - uses: bufbuild/buf-setup-action@v1
+        with:
+          version: 1.47.2
+
+      - name: Lint
+        run: buf lint
+        working-directory: proto
+
+      - name: Check for breaking changes
+        if: github.event_name == 'pull_request'
+        run: buf breaking --against "https://github.com/${{ github.repository }}.git#branch=main,subdir=proto"
+        working-directory: proto
+
+  go:
+    name: Go services
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.24'
+          cache-dependency-path: services/**/go.sum
+
+      - uses: bufbuild/buf-setup-action@v1
+        with:
+          version: 1.47.2
+
+      # Stubs are generated, not committed, so a stale checked-in file can
+      # never disagree with the contract.
+      - name: Generate stubs
+        run: buf generate
+        working-directory: proto
+
+      - name: Format check
+        working-directory: services
+        run: |
+          unformatted=$(gofmt -l upload-service transcode-service engagement-service feed-service pkg | grep -v '/gen/' || true)
+          if [ -n "$unformatted" ]; then
+            echo "::error::gofmt violations:"
+            echo "$unformatted"
+            exit 1
+          fi
+
+      - name: Vet
+        working-directory: services
+        run: go vet ./pkg/... ./upload-service/... ./transcode-service/... ./engagement-service/... ./feed-service/...
+
+      - name: Test
+        working-directory: services
+        run: go test -race -count=1 ./pkg/... ./upload-service/... ./transcode-service/... ./engagement-service/... ./feed-service/...
+
+  node:
+    name: Node services
+    runs-on: ubuntu-latest
+
+    services:
+      # The rate-limiter tests run against a real Redis. A mock does not execute
+      # Lua, so it would silently exercise only the fail-open path and pass
+      # without testing anything.
+      redis:
+        image: redis:7-alpine
+        ports: ['6379:6379']
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+
+    strategy:
+      fail-fast: false
+      matrix:
+        service: [api-gateway, notification-service]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: services/${{ matrix.service }}/package-lock.json
+
+      - run: npm ci --no-audit --no-fund
+        working-directory: services/${{ matrix.service }}
+
+      - name: Typecheck
+        run: npx tsc --noEmit
+        working-directory: services/${{ matrix.service }}
+
+      - name: Test
+        run: npm test
+        working-directory: services/${{ matrix.service }}
+        env:
+          REDIS_TEST_URL: redis://localhost:6379
+
+  jvm:
+    name: JVM services
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Build and test
+        run: ./gradlew build --no-daemon
+        working-directory: services/jvm
+
+  # The JVM unit tests run against H2, which does not support the partial
+  # indexes the migrations use. This applies the real SQL to real Postgres so a
+  # migration cannot drift from the entities unnoticed.
+  migrations:
+    name: Database migrations
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: shany
+          POSTGRES_PASSWORD: shany
+          POSTGRES_DB: shany_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Apply every migration
+        env:
+          PGPASSWORD: shany
+        run: |
+          set -euo pipefail
+          for file in $(find services -name '*.sql' -path '*/migrations/*' | sort); do
+            echo "==> $file"
+            psql -h localhost -U shany -d shany_test -v ON_ERROR_STOP=1 -f "$file"
+          done
+
+      - name: Re-apply to prove idempotency
+        env:
+          PGPASSWORD: shany
+        run: |
+          set -euo pipefail
+          # Every migration uses IF NOT EXISTS, so a re-run must be a no-op.
+          # A migration that only works on an empty database will fail here
+          # rather than during a retried deploy.
+          for file in $(find services -name '*.sql' -path '*/migrations/*' | sort); do
+            psql -h localhost -U shany -d shany_test -v ON_ERROR_STOP=1 -f "$file"
+          done
+
+  # Runs the services and drives the paths the gateway actually calls.
+  #
+  # Unit tests cannot catch a service that never registered a route: the
+  # gateway would 503 in production and every test would still be green. This
+  # job caught exactly that twice during development.
+  smoke:
+    name: End-to-end smoke test
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: shany
+          POSTGRES_PASSWORD: shany
+          POSTGRES_DB: shany_engagement
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.24'
+          cache-dependency-path: services/**/go.sum
+
+      - uses: bufbuild/buf-setup-action@v1
+        with:
+          version: 1.47.2
+
+      - name: Generate stubs
+        run: buf generate
+        working-directory: proto
+
+      - name: Smoke test
+        run: bash tools/smoke/smoke.sh
+        env:
+          # The script normally shells into the compose container; in CI
+          # Postgres is a service container reachable directly.
+          SMOKE_PSQL_MODE: direct
+          PG_DSN: postgres://shany:shany@localhost:5432/shany_engagement
+
+      - name: Service logs on failure
+        if: failure()
+        run: tail -100 /tmp/smoke-*.log
+
+  python:
+    name: Python services
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        service: [recommendation-service, search-service]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install
+        run: pip install -e '.[dev]'
+        working-directory: services/${{ matrix.service }}
+
+      - name: Lint
+        run: ruff check .
+        working-directory: services/${{ matrix.service }}
+
+      - name: Test
+        run: python -m pytest tests -q
+        working-directory: services/${{ matrix.service }}
+
+  web:
+    name: Web
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - run: npm ci --no-audit --no-fund
+        working-directory: web
+
+      - name: Typecheck
+        run: npx tsc --noEmit
+        working-directory: web
+
+      - name: Test
+        run: npx vitest run
+        working-directory: web
+
+      - name: Build
+        run: npm run build
+        working-directory: web
+
+  android:
+    name: Android
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: android-actions/setup-android@v3
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Assemble debug
+        run: ./gradlew assembleDebug --no-daemon
+        working-directory: mobile
+
+      - name: Unit tests
+        run: ./gradlew testDebugUnitTest --no-daemon
+        working-directory: mobile
+
+  infra:
+    name: Infrastructure
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.9.8
+
+      - name: Format check
+        run: terraform fmt -recursive -check -diff
+        working-directory: infra/terraform
+
+      - name: Validate
+        run: |
+          terraform init -backend=false
+          terraform validate
+        working-directory: infra/terraform
+
+      - name: Render Kubernetes manifests
+        run: |
+          for overlay in infra/k8s/overlays/*/; do
+            echo "==> $overlay"
+            kubectl kustomize "$overlay" > /dev/null
+          done
+
+  images:
+    name: Container images
+    runs-on: ubuntu-latest
+    # Only after the code is known good — building ten images to discover a
+    # failing unit test is a slow way to learn it.
+    needs: [go, node, jvm, python, web]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Build Go service images
+        run: |
+          set -euo pipefail
+          for svc in upload-service engagement-service feed-service; do
+            docker build -f services/Dockerfile.go --build-arg SERVICE=$svc -t shany/$svc:ci .
+          done
+          # transcode-service needs ffprobe, so it has its own Dockerfile.
+          docker build -f services/transcode-service/Dockerfile -t shany/transcode-service:ci .
+
+      - name: Build Node image
+        run: docker build -f services/api-gateway/Dockerfile --build-arg SERVICE=api-gateway -t shany/api-gateway:ci .
+
+      - name: Build Python images
+        run: |
+          set -euo pipefail
+          for svc in recommendation-service search-service; do
+            docker build -f services/Dockerfile.python --build-arg SERVICE=$svc -t shany/$svc:ci .
+          done
+
+      - name: Build web image
+        run: docker build -f web/Dockerfile -t shany/web:ci .
