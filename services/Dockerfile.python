@@ -13,12 +13,18 @@ WORKDIR /src
 RUN python -m venv /opt/venv
 ENV PATH="/opt/venv/bin:$PATH"
 
+# The package source has to be here, not just the manifest: pyproject declares
+# `packages = ["app"]`, so the build fails outright without it. That does cost
+# a dependency reinstall whenever application code changes — the alternative is
+# installing a stub `app/` to preserve the cache, which is a trick that fails
+# confusingly the day it stops working. These dependency sets are small enough
+# that the honest version is the right one.
 COPY services/${SERVICE}/pyproject.toml ./
+COPY services/${SERVICE}/app ./app
 RUN pip install --no-cache-dir --upgrade pip && pip install --no-cache-dir .
 
 # ---- runtime ----
 FROM python:3.12-slim-bookworm AS runtime
-ARG SERVICE
 WORKDIR /app
 
 ENV PATH="/opt/venv/bin:$PATH" \
@@ -27,8 +33,9 @@ ENV PATH="/opt/venv/bin:$PATH" \
 
 RUN useradd --system --uid 65532 --no-create-home shany
 
+# The venv already contains the installed package, so there is no second copy
+# of the source to keep in sync.
 COPY --from=build /opt/venv /opt/venv
-COPY services/${SERVICE}/app ./app
 
 USER 65532:65532
 EXPOSE 8087

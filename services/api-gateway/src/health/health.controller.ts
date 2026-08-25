@@ -1,4 +1,4 @@
-import { Controller, Get, Inject } from '@nestjs/common';
+import { Controller, Get, Inject, VERSION_NEUTRAL } from '@nestjs/common';
 import { ApiExcludeController } from '@nestjs/swagger';
 import type Redis from 'ioredis';
 
@@ -14,7 +14,13 @@ import {
 import type { UpstreamClient } from '../upstream/upstream.client';
 
 @ApiExcludeController()
-@Controller()
+// VERSION_NEUTRAL keeps these at /healthz and /readyz rather than /v1/healthz.
+// Kubernetes probes are configured against those exact paths, so versioning
+// them would put every pod into a crashloop the moment it deployed.
+//
+// It goes in the @Controller options, not @Version — the latter is a method
+// decorator and does not typecheck on a class.
+@Controller({ version: VERSION_NEUTRAL })
 export class HealthController {
   constructor(
     @Inject(REDIS_CLIENT) private readonly redis: Redis,

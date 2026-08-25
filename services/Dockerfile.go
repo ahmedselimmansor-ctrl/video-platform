@@ -5,17 +5,29 @@
 # module are both visible.
 
 # ---- build ----
-FROM golang:1.24-bookworm AS build
+# Must match the `go` directive in services/go.work. The golang images pin
+# GOTOOLCHAIN=local, so unlike CI they cannot auto-download a newer toolchain —
+# a mismatch fails here rather than being papered over. CI's "Go version
+# consistency" step exists to catch that drift before it reaches this file.
+FROM golang:1.25-bookworm AS build
 
 ARG SERVICE
 ARG VERSION=dev
 WORKDIR /src
 
-# Copy manifests first so dependency download is cached independently of source
-# changes — a one-line handler edit should not re-download the module graph.
+# Every module's manifest, not just the one being built.
+#
+# go.work lists all five modules and the toolchain refuses to load the
+# workspace if any `use` directory is missing its go.mod — even when only one
+# service is being compiled. The manifests are a few hundred bytes each, and
+# copying them before the source keeps the dependency layer cached
+# independently of code changes.
 COPY services/go.work services/go.work.sum* ./services/
 COPY services/pkg/go.mod services/pkg/go.sum ./services/pkg/
-COPY services/${SERVICE}/go.mod services/${SERVICE}/go.sum ./services/${SERVICE}/
+COPY services/upload-service/go.mod services/upload-service/go.sum ./services/upload-service/
+COPY services/transcode-service/go.mod services/transcode-service/go.sum ./services/transcode-service/
+COPY services/engagement-service/go.mod services/engagement-service/go.sum ./services/engagement-service/
+COPY services/feed-service/go.mod services/feed-service/go.sum ./services/feed-service/
 RUN cd services && go mod download all
 
 COPY services/pkg ./services/pkg

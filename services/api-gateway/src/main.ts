@@ -61,7 +61,15 @@ async function bootstrap(): Promise<void> {
     maxAge: 86_400,
   });
 
-  app.setGlobalPrefix('v1', { exclude: ['healthz', 'readyz', 'metrics'] });
+  // URI versioning alone supplies the /v1 prefix.
+  //
+  // Setting a global prefix of 'v1' as well would add a *second* segment:
+  // every route lands at /v1/v1/... and the documented API 404s. Versioning is
+  // the one to keep, because it is what makes the documented "/v2 alongside
+  // /v1" migration a per-controller annotation rather than a second app.
+  //
+  // Health endpoints opt out with @Version(VERSION_NEUTRAL) so the Kubernetes
+  // probes keep hitting /healthz and /readyz.
   app.enableVersioning({ type: VersioningType.URI, defaultVersion: '1' });
 
   app.useGlobalPipes(
