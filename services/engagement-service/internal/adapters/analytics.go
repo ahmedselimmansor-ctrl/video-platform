@@ -127,3 +127,76 @@ func (p *AnalyticsPublisher) PublishView(ctx context.Context, ev domain.ViewEven
 		p.published.Add(1)
 	}()
 }
+
+// ReactionPublisher announces likes and dislikes so creators can be notified.
+//
+// A separate topic from the watch stream: reactions are low-volume, ordered per
+// video, and retained for a week, while beacons are the highest-volume topic on
+// the platform and retained for a day. Sharing one topic would force the
+// stricter of every setting onto both.
+type ReactionPublisher struct {
+	topic *pubsub.Topic
+
+	published atomic.Int64
+	failed    atomic.Int64
+}
+
+func NewReactionPublisher(client *pubsub.Client, topicID string) *ReactionPublisher {
+	topic := client.Topic(topicID)
+	// Ordered per video, so a like immediately followed by its withdrawal
+	// cannot be observed in the wrong order and leave a phantom notification.
+	topic.EnableMessageOrdering = true
+	topic.PublishSettings.DelayThreshold = 100 * time.Millisecond
+	topic.PublishSettings.FlowControlSettings = pubsub.FlowControlSettings{
+		MaxOutstandingMessages: 5_000,
+		MaxOutstandingBytes:    32 << 20,
+		LimitExceededBehavior:  pubsub.FlowControlSignalError,
+	}
+	return &ReactionPublisher{topic: topic}
+}
+
+func (p *ReactionPublisher) Stop() { p.topic.Stop() }
+
+func (p *ReactionPublisher) Stats() (published, failed int64) {
+	return p.published.Load(), p.failed.Load()
+}
+
+func (p *ReactionPublisher) PublishReaction(ctx context.Context, userID, videoID string, current, previous domain.Reaction) {
+	payload := map[string]any{
+		"video_id":    videoID,
+		"user_id":     userID,
+		"reaction":    string(current),
+		"previous":    string(previous),
+		"occurred_at": time.Now().UTC().Format(time.RFC3339Nano),
+	}
+
+	data, err := json.Marshal(payload)
+	if err != nil {
+		p.failed.Add(1)
+		log.FromContext(ctx).Error("marshal reaction event", slog.String("error", err.Error()))
+		return
+	}
+
+	logger := log.FromContext(ctx)
+	result := p.topic.Publish(ctx, &pubsub.Message{
+		Data:        data,
+		OrderingKey: videoID,
+		Attributes: map[string]string{
+			"video_id": videoID,
+			// Lets a consumer select only the reactions worth notifying about
+			// server-side — a withdrawal is not a notification.
+			"reaction": string(current),
+		},
+	})
+
+	go func() {
+		if _, err := result.Get(context.WithoutCancel(ctx)); err != nil {
+			p.failed.Add(1)
+			logger.Warn("publish reaction event",
+				slog.String("error", err.Error()),
+				slog.String("video_id", videoID))
+			return
+		}
+		p.published.Add(1)
+	}()
+}

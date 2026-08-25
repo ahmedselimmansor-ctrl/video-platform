@@ -14,6 +14,7 @@ import (
 	"cloud.google.com/go/pubsub"
 
 	"github.com/shany-app/shany/services/feed-service/internal/consumer"
+	eventsPkg "github.com/shany-app/shany/services/feed-service/internal/events"
 	"github.com/shany-app/shany/services/feed-service/internal/fanout"
 	"github.com/shany-app/shany/services/feed-service/internal/rest"
 	"github.com/shany-app/shany/services/feed-service/internal/rpc"
@@ -65,10 +66,32 @@ func run() error {
 
 	fanner := fanout.New(st, st, fanout.Options{Threshold: threshold, Concurrency: concurrency})
 
+	// One Pub/Sub client serves both directions: feed-service consumes
+	// video.published and produces user.subscribed.
+	psClient, closePubSub, err := openPubSub(ctx, cfg, logger)
+	if err != nil {
+		return err
+	}
+	defer closePubSub()
+
+	var events service.EventPublisher
+	var stopEvents func()
+	if psClient != nil {
+		topic := config.String("TOPIC_USER_SUBSCRIBED", "user.subscribed")
+		publisher := eventsPkg.New(psClient, topic)
+		events, stopEvents = publisher, publisher.Stop
+		logger.Info("publishing subscription events", slog.String("topic", topic))
+	}
+	if stopEvents != nil {
+		// Flush before the client closes, or the last batch of notifications is
+		// lost on every ordinary rollout.
+		defer stopEvents()
+	}
+
 	// Ranker is left nil: the feed degrades to chronological until
 	// recommendation-service is wired in, which is the same behaviour as the
 	// circuit breaker being open.
-	svc := service.New(st, fanner, service.Options{})
+	svc := service.New(st, fanner, service.Options{Events: events})
 
 	grpcServer := grpcx.NewServer(logger)
 	feedv1.RegisterFeedServiceServer(grpcServer, rpc.NewServer(svc))
@@ -108,10 +131,7 @@ func run() error {
 	// playable and this consumer materialises it into subscriber feeds. The
 	// upload path must not block on writing to a million feeds, so nothing
 	// here is on a request path.
-	stopConsumer, err := startConsumer(ctx, cfg, svc, logger)
-	if err != nil {
-		return err
-	}
+	stopConsumer := startConsumer(ctx, psClient, svc, logger)
 	defer stopConsumer()
 
 	errCh := make(chan error, 3)
@@ -183,29 +203,45 @@ func buildStore(ctx context.Context, cfg config.Base, logger *slog.Logger) (stor
 	return bt, nil
 }
 
-// startConsumer subscribes to video.published, when Pub/Sub is configured.
+// openPubSub creates the shared client, when Pub/Sub is configured.
 //
-// A missing subscription disables the consumer instead of failing startup. The
-// HTTP fan-out endpoint still works, which is what the smoke test and local
-// development use, and a feed-service that refuses to serve reads because it
-// cannot reach Pub/Sub would convert a messaging outage into a read outage.
-func startConsumer(ctx context.Context, cfg config.Base, svc *service.Service, logger *slog.Logger) (func(), error) {
-	subID := config.String("SUB_VIDEO_PUBLISHED", "")
-	if subID == "" || cfg.ProjectID == "" {
-		logger.Warn("fan-out consumer disabled",
-			slog.String("reason", "SUB_VIDEO_PUBLISHED or GCP_PROJECT_ID not set"))
-		return func() {}, nil
+// A missing project disables messaging rather than failing startup. Reads and
+// the HTTP fan-out endpoint still work, and a feed-service that refuses to
+// serve because it cannot reach Pub/Sub would turn a messaging outage into a
+// read outage.
+func openPubSub(ctx context.Context, cfg config.Base, logger *slog.Logger) (*pubsub.Client, func(), error) {
+	if cfg.ProjectID == "" {
+		logger.Warn("messaging disabled", slog.String("reason", "GCP_PROJECT_ID not set"))
+		return nil, func() {}, nil
 	}
 
 	client, err := pubsub.NewClient(ctx, cfg.ProjectID)
 	if err != nil {
-		return nil, fmt.Errorf("create pubsub client: %w", err)
+		return nil, nil, fmt.Errorf("create pubsub client: %w", err)
+	}
+	return client, func() {
+		if err := client.Close(); err != nil {
+			logger.Warn("closing pubsub client", slog.String("error", err.Error()))
+		}
+	}, nil
+}
+
+// startConsumer subscribes to video.published, when Pub/Sub is configured.
+func startConsumer(ctx context.Context, client *pubsub.Client, svc *service.Service, logger *slog.Logger) func() {
+	subID := config.String("SUB_VIDEO_PUBLISHED", "")
+	if client == nil || subID == "" {
+		logger.Warn("fan-out consumer disabled",
+			slog.String("reason", "SUB_VIDEO_PUBLISHED not set or messaging disabled"))
+		return func() {}
 	}
 
 	maxOutstanding, err := config.Int("PUBSUB_MAX_OUTSTANDING", 20)
 	if err != nil {
-		client.Close()
-		return nil, err
+		// A bad value should not take the service down; the default is a safe
+		// bound and the misconfiguration is visible in the log.
+		logger.Warn("invalid PUBSUB_MAX_OUTSTANDING, using the default",
+			slog.String("error", err.Error()))
+		maxOutstanding = 20
 	}
 
 	consumerCtx, cancel := context.WithCancel(ctx)
@@ -217,10 +253,5 @@ func startConsumer(ctx context.Context, cfg config.Base, svc *service.Service, l
 		}
 	}()
 
-	return func() {
-		cancel()
-		if err := client.Close(); err != nil {
-			logger.Warn("closing pubsub client", slog.String("error", err.Error()))
-		}
-	}, nil
+	return cancel
 }

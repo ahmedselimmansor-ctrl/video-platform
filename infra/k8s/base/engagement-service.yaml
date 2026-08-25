@@ -114,6 +114,9 @@ spec:
             # missing topic should not stop the platform counting views.
             - name: TOPIC_ENGAGEMENT_VIEW
               value: engagement.view
+            # Drives creator "someone liked your video" notifications.
+            - name: TOPIC_ENGAGEMENT_REACTION
+              value: engagement.reaction
 
           resources:
             requests:

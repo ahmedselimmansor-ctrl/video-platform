@@ -115,7 +115,7 @@ locals {
     "engagement-service" = ["roles/bigtable.user", "roles/pubsub.publisher"]
     # subscriber, not editor: feed-service pulls video.published and has no
     # business creating or deleting subscriptions.
-    "feed-service" = ["roles/bigtable.user", "roles/redis.viewer", "roles/pubsub.subscriber"]
+    "feed-service" = ["roles/bigtable.user", "roles/redis.viewer", "roles/pubsub.subscriber", "roles/pubsub.publisher"]
     # Both halves of the callback path — consumes transcode outcomes, then
     # announces the result on video.published.
     "video-service" = ["roles/spanner.databaseUser", "roles/pubsub.subscriber", "roles/pubsub.publisher"]

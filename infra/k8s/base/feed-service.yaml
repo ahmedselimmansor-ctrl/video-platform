@@ -59,6 +59,10 @@ spec:
             # writing to a million subscriber feeds, so this is never reached
             # from a request.
             - { name: SUB_VIDEO_PUBLISHED, value: video-published-feed-sub }
+            # notification-service has consumed this topic since it was
+            # written; nothing produced it, so "X subscribed to your channel"
+            # was a feature that could not fire.
+            - { name: TOPIC_USER_SUBSCRIBED, value: user.subscribed }
           resources:
             requests: { cpu: 250m, memory: 256Mi }
             limits: { memory: 512Mi }

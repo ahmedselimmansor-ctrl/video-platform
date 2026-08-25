@@ -66,6 +66,14 @@ spec:
               valueFrom: { configMapKeyRef: { name: shany-config, key: jwks_url } }
             - name: VIDEO_SERVICE_URL
               value: http://video-service:8082
+
+            # Named explicitly rather than left to the code defaults. These have
+            # to match the subscriptions Terraform creates, and a silent
+            # mismatch presents as a service that starts, reports healthy, and
+            # delivers no notifications at all.
+            - { name: SUB_VIDEO_TRANSCODED, value: video-transcoded-notify-sub }
+            - { name: SUB_USER_SUBSCRIBED, value: user-subscribed-notify-sub }
+            - { name: SUB_ENGAGEMENT_REACTION, value: engagement-reaction-notify-sub }
           resources:
             # Memory scales with connection count, not throughput: each socket
             # carries a buffer whether or not it is receiving anything.

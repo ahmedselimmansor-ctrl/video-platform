@@ -358,3 +358,63 @@ func TestRecordViewWorksWithoutAnalytics(t *testing.T) {
 		t.Fatalf("record view without analytics: %v", err)
 	}
 }
+
+type fakeReactions struct {
+	calls    int
+	current  domain.Reaction
+	previous domain.Reaction
+}
+
+func (f *fakeReactions) PublishReaction(_ context.Context, _, _ string, current, previous domain.Reaction) {
+	f.calls++
+	f.current, f.previous = current, previous
+}
+
+func TestReactionIsAnnouncedWithWhatItReplaced(t *testing.T) {
+	// The previous value is what lets a consumer tell a new like from a switch
+	// away from dislike — the counters move differently in each case.
+	reactions := &fakeReactions{}
+	svc := New(store.NewMemory(), Options{Reactions: reactions})
+	ctx := context.Background()
+
+	if _, err := svc.SetReaction(ctx, "u1", "v1", domain.ReactionDislike); err != nil {
+		t.Fatalf("set dislike: %v", err)
+	}
+	if _, err := svc.SetReaction(ctx, "u1", "v1", domain.ReactionLike); err != nil {
+		t.Fatalf("set like: %v", err)
+	}
+
+	if reactions.calls != 2 {
+		t.Fatalf("publish calls: got %d, want 2", reactions.calls)
+	}
+	if reactions.current != domain.ReactionLike || reactions.previous != domain.ReactionDislike {
+		t.Fatalf("announced %v replacing %v, want like replacing dislike",
+			reactions.current, reactions.previous)
+	}
+}
+
+// Reactions are set by an idempotent PUT that clients retry freely. Announcing
+// per request rather than per change would notify a creator once per retry.
+func TestRepeatedReactionIsAnnouncedOnce(t *testing.T) {
+	reactions := &fakeReactions{}
+	svc := New(store.NewMemory(), Options{Reactions: reactions})
+	ctx := context.Background()
+
+	for range 3 {
+		if _, err := svc.SetReaction(ctx, "u1", "v1", domain.ReactionLike); err != nil {
+			t.Fatalf("set reaction: %v", err)
+		}
+	}
+
+	if reactions.calls != 1 {
+		t.Fatalf("publish calls after 3 identical PUTs: got %d, want 1", reactions.calls)
+	}
+}
+
+func TestSetReactionWorksWithoutAPublisher(t *testing.T) {
+	svc, _ := newService()
+
+	if _, err := svc.SetReaction(context.Background(), "u1", "v1", domain.ReactionLike); err != nil {
+		t.Fatalf("set reaction without a publisher: %v", err)
+	}
+}

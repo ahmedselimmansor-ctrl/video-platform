@@ -24,10 +24,23 @@ type Ranker interface {
 // large channel's upload is old enough that it belongs in search, not the feed.
 const CelebrityWindow = 7 * 24 * time.Hour
 
+// EventPublisher announces subscription-graph changes.
+//
+// Separate from the store because the failure modes differ. A store failure
+// means the subscription did not happen and has to fail the request; a publish
+// failure means a notification was missed, and refusing the subscribe over that
+// would be a worse outcome than the missed notification.
+type EventPublisher interface {
+	// PublishSubscribed must not block on network I/O. Implementations hand off
+	// to a batching client and report failures out of band.
+	PublishSubscribed(ctx context.Context, subscriberID, channelID, notify string)
+}
+
 type Service struct {
 	store   store.Store
 	fanner  *fanout.Fanner
 	ranker  Ranker
+	events  EventPublisher
 	breaker *breaker.Breaker
 	now     func() time.Time
 }
@@ -35,6 +48,11 @@ type Service struct {
 type Options struct {
 	Ranker Ranker
 	Now    func() time.Time
+
+	// Events is optional. Left nil — in tests, and locally where there is no
+	// Pub/Sub — subscriptions are recorded and simply not announced, rather
+	// than the service refusing to start.
+	Events EventPublisher
 }
 
 func New(s store.Store, f *fanout.Fanner, opts Options) *Service {
@@ -45,6 +63,7 @@ func New(s store.Store, f *fanout.Fanner, opts Options) *Service {
 		store:  s,
 		fanner: f,
 		ranker: opts.Ranker,
+		events: opts.Events,
 		// The ranker is an optional enhancement. When it is unhealthy the feed
 		// degrades to chronological rather than failing — a feed is a
 		// suggestion, and a slow suggestion is worse than a plain one.
@@ -171,7 +190,18 @@ func (s *Service) Subscribe(ctx context.Context, subscriberID, channelID, notify
 	if subscriberID == channelID {
 		return 0, errors.New("a channel cannot subscribe to itself")
 	}
-	return s.store.Subscribe(ctx, subscriberID, channelID, notify)
+
+	count, err := s.store.Subscribe(ctx, subscriberID, channelID, notify)
+	if err != nil {
+		return count, err
+	}
+
+	// Announced only after the write succeeds, so no notification can claim a
+	// subscriber the graph does not have.
+	if s.events != nil {
+		s.events.PublishSubscribed(ctx, subscriberID, channelID, notify)
+	}
+	return count, nil
 }
 
 func (s *Service) Unsubscribe(ctx context.Context, subscriberID, channelID string) (int64, error) {

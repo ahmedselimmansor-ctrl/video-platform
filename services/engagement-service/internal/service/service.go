@@ -33,9 +33,21 @@ type AnalyticsPublisher interface {
 	PublishView(ctx context.Context, ev domain.ViewEvent)
 }
 
+// ReactionPublisher announces reactions so creators can be notified.
+//
+// Distinct from AnalyticsPublisher: that one feeds a warehouse and losing a
+// sample costs a dashboard row, while this drives a user-visible notification.
+// They share a Pub/Sub client but not a topic, a consumer, or a retention
+// policy, so collapsing them into one port would only obscure that.
+type ReactionPublisher interface {
+	// PublishReaction must not block on network I/O.
+	PublishReaction(ctx context.Context, userID, videoID string, current, previous domain.Reaction)
+}
+
 type Service struct {
 	store     store.Store
 	analytics AnalyticsPublisher
+	reactions ReactionPublisher
 	now       func() time.Time
 }
 
@@ -46,13 +58,16 @@ type Options struct {
 	// where there is no Pub/Sub — beacons are recorded and simply not
 	// reported, rather than the service refusing to start.
 	Analytics AnalyticsPublisher
+
+	// Reactions is optional on the same terms.
+	Reactions ReactionPublisher
 }
 
 func New(s store.Store, opts Options) *Service {
 	if opts.Now == nil {
 		opts.Now = time.Now
 	}
-	return &Service{store: s, analytics: opts.Analytics, now: opts.Now}
+	return &Service{store: s, analytics: opts.Analytics, reactions: opts.Reactions, now: opts.Now}
 }
 
 func (s *Service) GetCounters(ctx context.Context, videoID string) (*domain.Counters, error) {
@@ -160,6 +175,14 @@ func (s *Service) SetReaction(ctx context.Context, userID, videoID string, r dom
 			return nil, err
 		}
 	}
+
+	// Only on an actual change — the no-op replay above returns before this.
+	// Reactions are set by an idempotent PUT that clients retry freely, so
+	// announcing per request would notify a creator once per retry.
+	if s.reactions != nil {
+		s.reactions.PublishReaction(ctx, userID, videoID, r, previous)
+	}
+
 	return s.store.GetCounters(ctx, videoID)
 }
 

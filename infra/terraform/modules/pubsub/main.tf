@@ -97,6 +97,14 @@ locals {
       ack    = 30
       filter = ""
     }
+    "engagement-reaction-notify-sub" = {
+      topic = "engagement.reaction"
+      ack   = 30
+      # Likes only. A dislike is not a notification, and a withdrawal is the
+      # absence of one — filtering server-side keeps both off the wire instead
+      # of delivering every reaction for the consumer to discard.
+      filter = "attributes.reaction = \"like\""
+    }
   }
 }
 

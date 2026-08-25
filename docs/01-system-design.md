@@ -158,8 +158,8 @@ Two idioms carry most of the weight:
 | `video.published` | video-service | feed-service | key: `video_id` | 7 d |
 | `transcoder.events` | Transcoder API service agent | transcode-service | none | 7 d |
 | `engagement.view` | engagement-service | Dataflow→BigQuery | none | 1 d |
-| `engagement.reaction` | api-gateway | engagement-service, notification | key: `video_id` | 7 d |
-| `user.subscribed` | identity-service | feed-service, notification | key: `user_id` | 7 d |
+| `engagement.reaction` | engagement-service | notification | key: `video_id` | 7 d |
+| `user.subscribed` | feed-service | notification | key: `user_id` | 7 d |
 | `*.dlq` | Pub/Sub | on-call tooling | — | 30 d |
 
 Ordering keys are used *only* where they are required. Ordered delivery serializes a key's

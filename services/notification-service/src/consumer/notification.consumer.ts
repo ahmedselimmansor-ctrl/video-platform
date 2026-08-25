@@ -17,6 +17,13 @@ interface SubscriptionEvent {
   channel_handle?: string;
 }
 
+interface ReactionEvent {
+  video_id: string;
+  user_id: string;
+  reaction: string;
+  previous?: string;
+}
+
 /**
  * Consumes platform events and delivers them to connected clients.
  *
@@ -47,6 +54,10 @@ export class NotificationConsumer implements OnModuleInit, OnModuleDestroy {
     this.consume(
       this.config.get<string>('SUB_USER_SUBSCRIBED', 'user-subscribed-notify-sub'),
       (payload) => this.onSubscription(payload as SubscriptionEvent),
+    );
+    this.consume(
+      this.config.get<string>('SUB_ENGAGEMENT_REACTION', 'engagement-reaction-notify-sub'),
+      (payload) => this.onReaction(payload as ReactionEvent),
     );
   }
 
@@ -105,6 +116,28 @@ export class NotificationConsumer implements OnModuleInit, OnModuleDestroy {
         videoId: event.video_id,
       });
     }
+  }
+
+  private async onReaction(event: ReactionEvent): Promise<void> {
+    // Likes only. The subscription filters dislikes and withdrawals out
+    // server-side, but a consumer that would notify on them if the filter were
+    // ever loosened is a bad thing to leave lying around — telling a creator
+    // someone disliked their video is not a feature.
+    if (event.reaction !== 'like') {
+      return;
+    }
+
+    const owner = await this.ownerOf(event.video_id);
+    // Creators do not need telling that they liked their own video.
+    if (owner === event.user_id) {
+      return;
+    }
+
+    this.realtime.emitToUser(owner, 'notification', {
+      kind: 'video_liked',
+      videoId: event.video_id,
+      userId: event.user_id,
+    });
   }
 
   private onSubscription(event: SubscriptionEvent): void {

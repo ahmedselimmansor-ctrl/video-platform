@@ -288,3 +288,55 @@ func TestUnsubscribeRemovesFromFutureFanout(t *testing.T) {
 	}
 	_ = st
 }
+
+type fakeEvents struct {
+	subscriber, channel, notify string
+	calls                       int
+}
+
+func (f *fakeEvents) PublishSubscribed(_ context.Context, subscriberID, channelID, notify string) {
+	f.calls++
+	f.subscriber, f.channel, f.notify = subscriberID, channelID, notify
+}
+
+// notification-service has consumed user.subscribed since it was written and
+// nothing produced it, so "X subscribed to your channel" could never fire.
+func TestSubscribeAnnouncesTheNewSubscriber(t *testing.T) {
+	events := &fakeEvents{}
+	svc := New(store.NewMemory(), fanout.New(nil, nil, fanout.Options{}), Options{Events: events})
+
+	if _, err := svc.Subscribe(context.Background(), "user-1", "channel-1", "all"); err != nil {
+		t.Fatalf("subscribe: %v", err)
+	}
+
+	if events.calls != 1 {
+		t.Fatalf("publish calls: got %d, want 1", events.calls)
+	}
+	if events.channel != "channel-1" || events.subscriber != "user-1" || events.notify != "all" {
+		t.Fatalf("published %+v, want subscriber user-1 on channel-1 with notify=all", events)
+	}
+}
+
+// Announcing a subscription the graph does not have would notify a creator
+// about a subscriber they never gained.
+func TestSelfSubscribeIsNotAnnounced(t *testing.T) {
+	events := &fakeEvents{}
+	svc := New(store.NewMemory(), fanout.New(nil, nil, fanout.Options{}), Options{Events: events})
+
+	if _, err := svc.Subscribe(context.Background(), "user-1", "user-1", "all"); err == nil {
+		t.Fatal("expected self-subscription to be rejected")
+	}
+	if events.calls != 0 {
+		t.Fatal("a rejected subscribe must not be announced")
+	}
+}
+
+// The publisher is optional; a nil one is the local and test configuration and
+// must be a no-op rather than a panic on a user-facing write.
+func TestSubscribeWorksWithoutAPublisher(t *testing.T) {
+	svc := New(store.NewMemory(), fanout.New(nil, nil, fanout.Options{}), Options{})
+
+	if _, err := svc.Subscribe(context.Background(), "user-1", "channel-1", "all"); err != nil {
+		t.Fatalf("subscribe without a publisher: %v", err)
+	}
+}

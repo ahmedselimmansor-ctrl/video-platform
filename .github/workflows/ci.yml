@@ -406,6 +406,21 @@ jobs:
           terraform validate
         working-directory: infra/terraform
 
+      - name: Messaging wiring
+
+        # A subscription a manifest names but Terraform does not create
+
+        # gives a service that starts, passes its probes and consumes
+
+        # nothing. One Terraform creates but nothing reads grows an unacked
+
+        # backlog while the feature silently never happens. Both were real
+
+        # here.
+
+        run: python3 tools/ci/check-messaging-wiring.py
+
+
       - name: Workflow sanity
 
         # An undefined matrix reference expands to the empty string rather

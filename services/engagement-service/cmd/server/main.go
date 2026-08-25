@@ -62,13 +62,13 @@ func run() error {
 		}
 	}()
 
-	analytics, closeAnalytics, err := buildAnalyticsPublisher(ctx, cfg, logger)
+	analytics, reactions, closePublishers, err := buildPublishers(ctx, cfg, logger)
 	if err != nil {
 		return err
 	}
-	defer closeAnalytics()
+	defer closePublishers()
 
-	svc := service.New(st, service.Options{Analytics: analytics})
+	svc := service.New(st, service.Options{Analytics: analytics, Reactions: reactions})
 
 	commentRepo, closeComments, err := buildCommentRepository(ctx, cfg, logger)
 	if err != nil {
@@ -160,29 +160,47 @@ func run() error {
 // development and tests, and it is deliberately not an error even in
 // production: reporting is downstream of everything the product serves, and a
 // missing analytics topic should not stop the platform counting views.
-func buildAnalyticsPublisher(ctx context.Context, cfg config.Base, logger *slog.Logger) (service.AnalyticsPublisher, func(), error) {
-	topicID := config.String("TOPIC_ENGAGEMENT_VIEW", "")
-	if topicID == "" || cfg.ProjectID == "" {
-		logger.Warn("analytics publishing disabled",
-			slog.String("reason", "TOPIC_ENGAGEMENT_VIEW or GCP_PROJECT_ID not set"))
+func buildPublishers(ctx context.Context, cfg config.Base, logger *slog.Logger) (
+	service.AnalyticsPublisher, service.ReactionPublisher, func(), error) {
+
+	viewTopic := config.String("TOPIC_ENGAGEMENT_VIEW", "")
+	reactionTopic := config.String("TOPIC_ENGAGEMENT_REACTION", "")
+
+	if cfg.ProjectID == "" || (viewTopic == "" && reactionTopic == "") {
+		logger.Warn("event publishing disabled",
+			slog.String("reason", "GCP_PROJECT_ID or both topics unset"))
 		// A typed nil in an interface is not a nil interface, so the concrete
-		// nil has to be avoided rather than returned — otherwise the service's
-		// `s.analytics != nil` guard passes and the first beacon panics.
-		return nil, func() {}, nil
+		// nils have to be avoided rather than returned — otherwise the
+		// service's `!= nil` guards pass and the first event panics.
+		return nil, nil, func() {}, nil
 	}
 
 	client, err := pubsub.NewClient(ctx, cfg.ProjectID)
 	if err != nil {
-		return nil, nil, fmt.Errorf("create pubsub client: %w", err)
+		return nil, nil, nil, fmt.Errorf("create pubsub client: %w", err)
 	}
 
-	publisher := adapters.NewAnalyticsPublisher(client, topicID)
-	logger.Info("analytics publishing enabled", slog.String("topic", topicID))
+	var analytics service.AnalyticsPublisher
+	var reactions service.ReactionPublisher
+	var stops []func()
 
-	return publisher, func() {
+	if viewTopic != "" {
+		p := adapters.NewAnalyticsPublisher(client, viewTopic)
+		analytics, stops = p, append(stops, p.Stop)
+		logger.Info("analytics publishing enabled", slog.String("topic", viewTopic))
+	}
+	if reactionTopic != "" {
+		p := adapters.NewReactionPublisher(client, reactionTopic)
+		reactions, stops = p, append(stops, p.Stop)
+		logger.Info("reaction publishing enabled", slog.String("topic", reactionTopic))
+	}
+
+	return analytics, reactions, func() {
 		// Flush before the client closes, or the last batch is lost on every
 		// ordinary rollout.
-		publisher.Stop()
+		for _, stop := range stops {
+			stop()
+		}
 		if err := client.Close(); err != nil {
 			logger.Warn("closing pubsub client", slog.String("error", err.Error()))
 		}
