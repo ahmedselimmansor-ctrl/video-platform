@@ -13,6 +13,7 @@ that does not exist. Two errors in a row, discovered mid-incident.
 from __future__ import annotations
 
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -30,6 +31,22 @@ EXEMPT_PREFIXES = ("deploy/api-gateway",)
 
 def is_placeholder(path: str) -> bool:
     return any(ch in path for ch in "<>$*") or "..." in path
+
+
+def is_generated(path: str) -> bool:
+    """Whether git ignores this path.
+
+    Generated output — protobuf stubs, build directories — is referenced in the
+    docs by design and is absent from a fresh checkout. Testing the working
+    tree instead of asking git made this guard pass locally, where the stubs
+    had been generated, and fail in CI, where they had not.
+    """
+    return (
+        subprocess.run(
+            ["git", "check-ignore", "-q", path], capture_output=True, check=False
+        ).returncode
+        == 0
+    )
 
 
 def anchor_of(heading: str) -> str:
@@ -66,6 +83,8 @@ def check_paths(doc: Path) -> int:
     for path in sorted(set(PATH_RE.findall(doc.read_text()))):
         path = path.rstrip(".,)`")
         if is_placeholder(path) or path.startswith(EXEMPT_PREFIXES):
+            continue
+        if is_generated(path):
             continue
         if not Path(path).exists():
             print(f"::error file={doc}::references '{path}' — no such path")
