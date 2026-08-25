@@ -113,7 +113,8 @@ class CandidateGenerator:
             headers={"x-user-id": user_id},
         )
         response.raise_for_status()
-        return [_to_candidate(item, Source.SUBSCRIPTION) for item in response.json().get("items", [])]
+        items = response.json().get("items", [])
+        return [_to_candidate(item, Source.SUBSCRIPTION) for item in items]
 
     @_retry
     async def _continue_watching(self, user_id: str, limit: int) -> list[Candidate]:

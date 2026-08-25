@@ -9,9 +9,10 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
-from typing import Annotated, AsyncIterator
+from typing import Annotated
 
 import httpx
 from fastapi import FastAPI, Header, HTTPException, Query, Request
@@ -191,4 +192,4 @@ def _slug(status: int) -> str:
 
 
 # Re-exported for the tests and for candidates.py.
-__all__ = ["app", "settings", "Source", "asyncio"]
+__all__ = ["Source", "app", "asyncio", "settings"]

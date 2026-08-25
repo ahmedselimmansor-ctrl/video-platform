@@ -164,27 +164,68 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Apply every migration
+      # Explicit order, not `find | sort`.
+      #
+      # Alphabetical path order is not dependency order: the search index is an
+      # ALTER on `videos`, so video-service's schema has to exist first. Listing
+      # the order makes the dependency visible instead of leaving it to luck
+      # about how the directories happen to be named.
+      #
+      # This also covers the JVM services, whose Flyway migrations live under
+      # src/main/resources/db/migration and are missed by a */migrations/* glob.
+      - name: Apply migrations in dependency order
         env:
           PGPASSWORD: shany
         run: |
           set -euo pipefail
-          for file in $(find services -name '*.sql' -path '*/migrations/*' | sort); do
+          cat > /tmp/migration-order <<'ORDER'
+          services/jvm/identity-service/src/main/resources/db/migration/V1__init.sql
+          services/jvm/video-service/src/main/resources/db/migration/V1__init.sql
+          services/jvm/video-service/src/main/resources/db/migration/V2__search_index.sql
+          services/upload-service/migrations/001_init.sql
+          services/transcode-service/migrations/001_init.sql
+          services/engagement-service/migrations/001_comments.sql
+          ORDER
+
+          while read -r file; do
+            [ -n "$file" ] || continue
             echo "==> $file"
             psql -h localhost -U shany -d shany_test -v ON_ERROR_STOP=1 -f "$file"
-          done
+          done < /tmp/migration-order
 
-      - name: Re-apply to prove idempotency
+      # Catches a migration that was added but never wired into the order above,
+      # which would otherwise be silently untested.
+      - name: Every migration must be listed
+        run: |
+          set -euo pipefail
+          found=$(find services \( -path '*/migrations/*.sql' -o -path '*/db/migration/*.sql' \) | sort)
+          listed=$(grep -v '^$' /tmp/migration-order | sort)
+          if ! diff -q <(echo "$found") <(echo "$listed") >/dev/null; then
+            echo "::error::migration files on disk do not match the applied order"
+            diff <(echo "$found") <(echo "$listed") || true
+            exit 1
+          fi
+
+      # Only the self-applied migrations are re-run.
+      #
+      # The Go services apply their own SQL with no version tracking, so those
+      # files must be idempotent — a retried deploy re-runs them. The JVM
+      # services use Flyway, which records what it has applied and never
+      # repeats it; their migrations are correctly written as plain CREATE
+      # TABLE, and re-running one by hand proves nothing except that Postgres
+      # rejects duplicate relations.
+      - name: Re-apply self-managed migrations to prove idempotency
         env:
           PGPASSWORD: shany
         run: |
           set -euo pipefail
-          # Every migration uses IF NOT EXISTS, so a re-run must be a no-op.
-          # A migration that only works on an empty database will fail here
-          # rather than during a retried deploy.
-          for file in $(find services -name '*.sql' -path '*/migrations/*' | sort); do
+          while read -r file; do
+            [ -n "$file" ] || continue
+            case "$file" in
+              */db/migration/*) continue ;;  # Flyway-managed, version-tracked
+            esac
             psql -h localhost -U shany -d shany_test -v ON_ERROR_STOP=1 -f "$file"
-          done
+          done < /tmp/migration-order
 
   # Runs the services and drives the paths the gateway actually calls.
   #

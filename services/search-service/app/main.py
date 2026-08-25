@@ -13,8 +13,9 @@ from __future__ import annotations
 
 import logging
 import re
+from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from typing import Annotated, Any, AsyncIterator
+from typing import Annotated, Any
 
 import asyncpg
 from fastapi import FastAPI, Query, Request
@@ -157,7 +158,7 @@ def _to_tsquery(raw: str) -> str:
 
     # Prefix-match the final term so results update as the user types, and AND
     # the rest: a search for two words should return videos containing both.
-    prefixed = terms[:-1] + [f"{terms[-1]}:*"]
+    prefixed = [*terms[:-1], f"{terms[-1]}:*"]
     return " & ".join(prefixed)
 
 
@@ -178,7 +179,9 @@ async def readyz(request: Request) -> JSONResponse:
         # Search has no useful degraded mode — without the database there are no
         # results to return — so this correctly reports unready.
         logger.warning("readiness check failed: %s", exc)
-        return JSONResponse({"status": "not_ready", "checks": {"postgres": "error"}}, status_code=503)
+        return JSONResponse(
+            {"status": "not_ready", "checks": {"postgres": "error"}}, status_code=503
+        )
 
     return JSONResponse({"status": "ready", "checks": {"postgres": "ok"}})
 

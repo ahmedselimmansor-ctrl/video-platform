@@ -4,6 +4,13 @@
 -- the row it describes, and there is no trigger to forget when someone writes
 -- a bulk update.
 
+-- Why 'english'::regconfig and not just 'english':
+--
+-- An unquoted config name binds as an unknown literal, which Postgres resolves
+-- to the single-argument to_tsvector(text). That overload reads
+-- default_text_search_config at call time, so it is STABLE — and a generated
+-- column requires IMMUTABLE. Without the cast this migration fails outright
+-- with "generation expression is not immutable".
 ALTER TABLE videos
     ADD COLUMN IF NOT EXISTS search_vector tsvector
     GENERATED ALWAYS AS (
@@ -11,10 +18,14 @@ ALTER TABLE videos
         -- signal of relevance than the same term buried in a description, and
         -- without weighting a keyword-stuffed description outranks an exact
         -- title match every time.
-        setweight(to_tsvector('english', coalesce(title, '')), 'A') ||
-        setweight(to_tsvector('english', coalesce(array_to_string(tags, ' '), '')), 'B') ||
-        setweight(to_tsvector('english', coalesce(category, '')), 'C') ||
-        setweight(to_tsvector('english', coalesce(description, '')), 'D')
+        setweight(to_tsvector('english'::regconfig, coalesce(title, '')), 'A') ||
+        -- array_to_tsvector, not to_tsvector(array_to_string(...)):
+        -- array_to_string is STABLE, which a generated column rejects. It is
+        -- also the better fit — tags are keywords, not prose, and running them
+        -- through the english stemmer mangles them ("news" becomes "new").
+        setweight(array_to_tsvector(coalesce(tags, '{}')), 'B') ||
+        setweight(to_tsvector('english'::regconfig, coalesce(category, '')), 'C') ||
+        setweight(to_tsvector('english'::regconfig, coalesce(description, '')), 'D')
     ) STORED;
 
 -- GIN, not GiST: GIN is slower to update and larger on disk, but it is several

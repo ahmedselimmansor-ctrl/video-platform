@@ -206,7 +206,15 @@ k8s-apply: ## Apply the Kubernetes manifests (ENV=prod)
 
 .PHONY: migrate
 migrate: ## Apply database migrations locally
+	# Each service owns its own database, so these are applied per-database
+	# rather than all into one. The JVM services are absent on purpose: Flyway
+	# runs their migrations at startup and records what it applied, so doing it
+	# here as well would fight it.
+	#
+	# The search index is not listed either — it is an ALTER on `videos`, so it
+	# belongs to video-service and ships as its Flyway V2.
 	for f in services/*/migrations/*.sql; do \
+		[ -e "$$f" ] || continue; \
 		svc=$$(echo $$f | cut -d/ -f2 | sed 's/-service//'); \
 		echo "==> $$f -> shany_$$svc"; \
 		docker compose -f deploy/docker-compose.yml exec -T postgres \
