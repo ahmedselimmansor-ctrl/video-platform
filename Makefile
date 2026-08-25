@@ -199,6 +199,18 @@ tf-apply: ## Apply infrastructure changes
 tf-validate: ## Validate the Terraform configuration
 	(cd infra/terraform && terraform init -backend=false >/dev/null && terraform validate)
 
+.PHONY: secrets-keygen
+secrets-keygen: ## Generate and upload the externally-supplied secrets (PROJECT_ID=, ENVIRONMENT=)
+	PROJECT_ID=$(PROJECT_ID) ENVIRONMENT=$(or $(ENVIRONMENT),prod) tools/secrets/generate-keys.sh
+
+.PHONY: secrets-sync
+secrets-sync: ## Sync Secret Manager values into Kubernetes Secrets (PROJECT_ID=, ENVIRONMENT=)
+	PROJECT_ID=$(PROJECT_ID) ENVIRONMENT=$(or $(ENVIRONMENT),prod) tools/secrets/sync.sh
+
+.PHONY: secrets-check
+secrets-check: ## Report which secrets are missing a value, without changing anything
+	PROJECT_ID=$(PROJECT_ID) ENVIRONMENT=$(or $(ENVIRONMENT),prod) DRY_RUN=true tools/secrets/sync.sh
+
 .PHONY: k8s-render
 k8s-render: ## Render the Kubernetes manifests for an environment (ENV=prod)
 	kubectl kustomize infra/k8s/overlays/$(or $(ENV),prod)

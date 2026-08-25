@@ -150,4 +150,104 @@ module "cdn" {
   domain_names = var.domain_names
   gke_neg_name = module.gke.gateway_neg_name
   labels       = local.common_labels
+
+  signing_key_secret_id = module.secrets.secret_ids["shany-cdn-signing-key"]
+  signing_key_version   = var.cdn_signing_key_version
+}
+
+module "registry" {
+  source = "./modules/registry"
+
+  project_id  = var.project_id
+  region      = var.region
+  environment = var.environment
+  labels      = local.common_labels
+
+  workload_service_accounts = module.gke.service_account_emails
+
+  depends_on = [google_project_service.required]
+}
+
+module "sql" {
+  source = "./modules/sql"
+
+  project_id   = var.project_id
+  region       = var.region
+  environment  = var.environment
+  network_id   = module.network.network_id
+  tier         = var.sql_tier
+  disk_size_gb = var.sql_disk_size_gb
+  labels       = local.common_labels
+
+  # The instance draws its private IP from the peering range, so it cannot be
+  # created until that peering exists. Terraform sees no dependency between
+  # them on its own — the relationship runs through the network, not through
+  # an attribute reference.
+  depends_on = [module.network]
+}
+
+module "redis" {
+  source = "./modules/redis"
+
+  project_id     = var.project_id
+  region         = var.region
+  environment    = var.environment
+  network_id     = module.network.network_id
+  memory_size_gb = var.redis_memory_size_gb
+  labels         = local.common_labels
+
+  depends_on = [module.network]
+}
+
+module "bigquery" {
+  source = "./modules/bigquery"
+
+  project_id  = var.project_id
+  region      = var.region
+  environment = var.environment
+  labels      = local.common_labels
+
+  depends_on = [google_project_service.required]
+}
+
+module "secrets" {
+  source = "./modules/secrets"
+
+  project_id  = var.project_id
+  environment = var.environment
+  labels      = local.common_labels
+
+  database_urls      = module.sql.database_urls
+  video_readonly_url = module.sql.video_readonly_url
+  redis_url          = module.redis.redis_url
+
+  # Least privilege, per secret. Each entry answers "which pods can read this
+  # exact value", and anything absent from this map is readable by nothing.
+  accessors = {
+    "shany-db-identity-url"       = [module.gke.service_account_emails["identity-service"]]
+    "shany-db-video-url"          = [module.gke.service_account_emails["video-service"]]
+    "shany-db-upload-url"         = [module.gke.service_account_emails["upload-service"]]
+    "shany-db-transcode-url"      = [module.gke.service_account_emails["transcode-service"]]
+    "shany-db-engagement-url"     = [module.gke.service_account_emails["engagement-service"]]
+    "shany-db-video-readonly-url" = [module.gke.service_account_emails["search-service"]]
+
+    "shany-redis-url" = [
+      module.gke.service_account_emails["api-gateway"],
+      module.gke.service_account_emails["identity-service"],
+      module.gke.service_account_emails["video-service"],
+      module.gke.service_account_emails["feed-service"],
+      module.gke.service_account_emails["notification-service"],
+    ]
+
+    # Only the issuer holds the private half. Everything else verifies against
+    # the public key, which is what makes token forgery require compromising
+    # identity-service specifically rather than any pod in the mesh.
+    "shany-signing-key-private-pem" = [module.gke.service_account_emails["identity-service"]]
+    "shany-signing-key-public-pem" = [
+      module.gke.service_account_emails["identity-service"],
+      module.gke.service_account_emails["api-gateway"],
+    ]
+
+    "shany-cdn-signing-key" = [module.gke.service_account_emails["video-service"]]
+  }
 }

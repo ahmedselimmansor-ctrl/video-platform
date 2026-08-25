@@ -100,6 +100,14 @@ spec:
             - name: ENV
               valueFrom:
                 configMapKeyRef: { name: shany-config, key: environment }
+            # Comments are relational and need read-your-writes, so they live
+            # in Postgres rather than beside the counters in Bigtable. The
+            # service refuses to start without this when ENV=prod: the
+            # in-memory fallback is a development convenience, and silently
+            # serving comments that vanish on restart is worse than not
+            # starting at all.
+            - name: DATABASE_URL
+              valueFrom: { secretKeyRef: { name: shany-db, key: engagement_url } }
 
           resources:
             requests:

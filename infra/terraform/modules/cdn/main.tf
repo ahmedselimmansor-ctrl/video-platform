@@ -5,6 +5,30 @@ variable "domain_names" { type = list(string) }
 variable "gke_neg_name" { type = string }
 variable "labels" { type = map(string) }
 
+variable "signing_key_secret_id" {
+  description = "Secret Manager secret holding the Media CDN URL signing key."
+  type        = string
+  default     = ""
+}
+
+variable "signing_key_version" {
+  description = <<-DESC
+    Version of signing_key_secret_id to register with the edge cache keyset.
+
+    Empty disables signed manifests. This is gated rather than always-on
+    because Terraform creates the secret empty on purpose — the very first
+    apply has no version to point at, and referencing one that does not exist
+    fails the apply. Populate the secret with tools/secrets/generate-keys.sh,
+    then set this to "1".
+  DESC
+  type        = string
+  default     = ""
+}
+
+locals {
+  signing_enabled = var.signing_key_secret_id != "" && var.signing_key_version != ""
+}
+
 /**
  * A single global anycast IP, announced from every Google PoP.
  *
@@ -58,6 +82,29 @@ resource "google_network_services_edge_cache_origin" "media" {
     connect_timeout      = "5s"
     max_attempts_timeout = "15s"
     response_timeout     = "30s"
+  }
+
+  labels = var.labels
+}
+
+/**
+ * The keyset Media CDN validates signed manifest URLs against.
+ *
+ * The key is referenced by Secret Manager version, never inlined, so the value
+ * stays out of both the Terraform configuration and its state. video-service
+ * signs playback URLs with the same key read from Secret Manager, and the two
+ * agree because they read the same version — not because someone copied the
+ * value into two places and kept them in step by hand.
+ */
+resource "google_network_services_edge_cache_keyset" "media" {
+  count = local.signing_enabled ? 1 : 0
+
+  project     = var.project_id
+  name        = "shany-media-keyset-${var.environment}"
+  description = "Validates signed playback URLs."
+
+  validation_shared_keys {
+    secret_version = "projects/${var.project_id}/secrets/${var.signing_key_secret_id}/versions/${var.signing_key_version}"
   }
 
   labels = var.labels
@@ -140,11 +187,18 @@ resource "google_network_services_edge_cache_service" "media" {
 
         route_action {
           cdn_policy {
-            cache_mode          = "CACHE_ALL_STATIC"
-            default_ttl         = "5s"
-            max_ttl             = "60s"
-            client_ttl          = "5s"
-            signed_request_mode = "DISABLED"
+            cache_mode  = "CACHE_ALL_STATIC"
+            default_ttl = "5s"
+            max_ttl     = "60s"
+            client_ttl  = "5s"
+            # Signing the manifest, not the segments. The manifest is the
+            # entry point — without it a client cannot discover segment URLs —
+            # and it is fetched once per session, so this costs one signature
+            # check rather than one per segment. Signing segments would also
+            # make them uncacheable across users, which is most of the point
+            # of having an edge cache in front of them.
+            signed_request_mode   = local.signing_enabled ? "REQUIRE_SIGNATURES" : "DISABLED"
+            signed_request_keyset = local.signing_enabled ? google_network_services_edge_cache_keyset.media[0].id : null
             # A full day of stale-serving: an origin outage should not stop
             # playback of content the edge already has.
             negative_caching = false

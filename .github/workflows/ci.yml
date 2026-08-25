@@ -203,6 +203,7 @@ jobs:
           services/jvm/identity-service/src/main/resources/db/migration/V1__init.sql
           services/jvm/video-service/src/main/resources/db/migration/V1__init.sql
           services/jvm/video-service/src/main/resources/db/migration/V2__search_index.sql
+          services/jvm/video-service/src/main/resources/db/migration/V3__search_readonly_grant.sql
           services/upload-service/migrations/001_init.sql
           services/transcode-service/migrations/001_init.sql
           services/engagement-service/migrations/001_comments.sql
@@ -395,6 +396,19 @@ jobs:
           terraform init -backend=false
           terraform validate
         working-directory: infra/terraform
+
+      - name: Shell scripts
+
+        # These run against production with credentials in hand. An
+
+        # unquoted expansion here is not a style problem.
+
+        run: |
+
+          sudo apt-get update -qq && sudo apt-get install -y -qq shellcheck
+
+          shellcheck -S warning tools/secrets/*.sh tools/smoke/*.sh
+
 
       - name: Render Kubernetes manifests
         run: |

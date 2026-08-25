@@ -134,6 +134,74 @@ Verified in `services/api-gateway/src/common/rate-limit/rate-limit.guard.spec.ts
 
 ---
 
+## Provisioning a new environment
+
+The order matters, and not for the usual reason. Terraform creates three
+secrets — the JWT signing keypair and the Media CDN signing key — as empty
+containers on purpose: putting a token-minting key into a Terraform variable
+writes it to the state file, which is a GCS object with a far wider read
+audience than that key should ever have. So the first apply cannot know the
+CDN key, and anything that references it has to come later. That is what makes
+this two passes rather than one.
+
+```bash
+export PROJECT_ID=shany-prod ENVIRONMENT=prod
+
+# 1. Everything that does not depend on a secret value. The CDN keyset is
+#    skipped on this pass because cdn_signing_key_version defaults to empty.
+make tf-apply
+
+# 2. Generate the key material and upload it. Nothing is written to disk.
+make secrets-keygen
+
+# 3. Re-apply, now registering the CDN keyset against version 1. Playback
+#    manifests move from unsigned to REQUIRE_SIGNATURES here.
+(cd infra/terraform && terraform apply -var 'cdn_signing_key_version=1')
+
+# 4. Bridge Secret Manager into the Kubernetes Secrets the manifests read.
+#    Dry-run first: it verifies every source exists and is non-empty without
+#    touching the cluster.
+make secrets-check
+make secrets-sync
+
+# 5. Schema, then workloads.
+make migrate
+make k8s-apply
+```
+
+### Why step 4 exists
+
+The manifests reference `shany-db`, `shany-redis`, `shany-signing-key`, and
+`shany-cdn`. Those are Kubernetes Secrets; Terraform manages Secret Manager.
+`make secrets-sync` is the bridge. It refuses to apply anything if any source
+is missing or has no enabled version, because a partially-populated Secret is
+worse than an absent one — the pods start, come up against a key that exists
+but is empty, and fail somewhere far from the cause.
+
+Values move from `gcloud` to `kubectl` over FIFOs in a private directory. They
+are never written to disk and never appear as command arguments, where any
+process on the host could read them out of `/proc`.
+
+### Rotation
+
+Secrets do not reach running pods on their own:
+
+```bash
+FORCE=true make secrets-keygen   # mint new key material
+make secrets-sync                # update the Kubernetes Secrets
+kubectl rollout restart deployment -n shany
+```
+
+Rotating the signing key invalidates every access token issued under it.
+Refresh tokens survive, so clients recover on their next refresh rather than
+being logged out — but they recover over the refresh window, not instantly.
+Rotating during peak means that entire window's worth of refreshes lands at
+once on identity-service.
+
+Rotating the CDN key needs the keyset to carry both versions for at least as
+long as the longest signed URL TTL, or in-flight playback sessions start
+getting 403s from the edge mid-stream.
+
 ## Deploys
 
 ### Normal rollout

@@ -107,12 +107,17 @@ resource "google_container_cluster" "primary" {
 # permissions that service actually needs.
 locals {
   workloads = {
-    "upload-service"         = ["roles/storage.objectAdmin"]
-    "transcode-service"      = ["roles/transcoder.admin", "roles/storage.objectAdmin", "roles/pubsub.editor"]
-    "engagement-service"     = ["roles/bigtable.user"]
-    "feed-service"           = ["roles/bigtable.user", "roles/redis.viewer"]
-    "video-service"          = ["roles/spanner.databaseUser"]
-    "identity-service"       = ["roles/spanner.databaseUser", "roles/secretmanager.secretAccessor"]
+    "upload-service"     = ["roles/storage.objectAdmin"]
+    "transcode-service"  = ["roles/transcoder.admin", "roles/storage.objectAdmin", "roles/pubsub.editor"]
+    "engagement-service" = ["roles/bigtable.user"]
+    "feed-service"       = ["roles/bigtable.user", "roles/redis.viewer"]
+    "video-service"      = ["roles/spanner.databaseUser"]
+    # No project-wide secretmanager.secretAccessor here. That grant would let
+    # identity-service read every secret in the project, including the CDN
+    # signing key and every other service's database password. Read access is
+    # granted per secret in modules/secrets instead, which is only enforcement
+    # if nothing hands out the project-level role alongside it.
+    "identity-service"       = ["roles/spanner.databaseUser"]
     "api-gateway"            = ["roles/redis.viewer"]
     "notification-service"   = ["roles/pubsub.subscriber"]
     "recommendation-service" = ["roles/bigquery.jobUser", "roles/bigquery.dataViewer"]

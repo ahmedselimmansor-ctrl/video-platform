@@ -68,3 +68,42 @@ variable "network_tier" {
     error_message = "The global load balancer requires PREMIUM network tier."
   }
 }
+
+variable "sql_tier" {
+  description = "Cloud SQL machine type. Regional HA needs at least db-custom-2-7680."
+  type        = string
+  default     = "db-custom-4-15360"
+}
+
+variable "sql_disk_size_gb" {
+  description = "Initial Cloud SQL disk. Autoresize is on, so this is a floor, not a cap."
+  type        = number
+  default     = 100
+
+  validation {
+    condition     = var.sql_disk_size_gb >= 20
+    error_message = "Cloud SQL requires at least 20 GB; smaller values fail at apply time."
+  }
+}
+
+variable "redis_memory_size_gb" {
+  description = "Memorystore capacity. Read replicas require at least 5 GB."
+  type        = number
+  default     = 5
+
+  validation {
+    condition     = var.redis_memory_size_gb >= 1
+    error_message = "Memorystore requires at least 1 GB."
+  }
+}
+
+variable "cdn_signing_key_version" {
+  description = <<-DESC
+    Secret Manager version of the CDN signing key to register with the edge
+    cache. Empty leaves manifests unsigned, which is the only thing the first
+    apply can do: Terraform creates that secret empty by design, so there is no
+    version to reference until tools/secrets/generate-keys.sh has run.
+  DESC
+  type        = string
+  default     = ""
+}
