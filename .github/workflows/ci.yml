@@ -406,6 +406,25 @@ jobs:
           terraform validate
         working-directory: infra/terraform
 
+      - name: Network policies
+
+        # NetworkPolicy is evaluated at both ends, so a rule allowing a call
+
+        # in one direction only looks right in review and drops every packet
+
+        # at runtime. Also catches the two silent extremes: a `from`-less
+
+        # rule that admits the whole cluster, and a policy so tight the
+
+        # metrics collector cannot scrape it.
+
+        run: |
+
+          pip install --quiet pyyaml
+
+          python3 tools/ci/check-network-policies.py
+
+
       - name: Manifest references
 
         # Kubernetes accepts a reference to a key that does not exist and

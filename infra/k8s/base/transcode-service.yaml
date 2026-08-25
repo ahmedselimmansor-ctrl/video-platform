@@ -210,10 +210,23 @@ spec:
     - Egress
 
   ingress:
-    # Probes only. Nothing in the mesh calls this service; it pulls its own work.
-    - ports:
-        - protocol: TCP
-          port: 8084
+    # Nothing in the mesh calls this service; it pulls its own work, so the
+    # only ingress it needs is the scrape and the kubelet.
+    # The managed-prometheus collector. Scoped to its namespace rather
+    # than left open: a rule with no `from` admits every pod in the
+    # cluster on this port, which silently negates any caller list
+    # above it.
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: gmp-system
+      ports: [{ protocol: TCP, port: 8084 }]
+    # Kubelet probes come from the node's own address, not from a pod,
+    # so the subnet's primary range admits them without admitting pods
+    # — those draw from the 'pods' secondary range. Must match
+    # infra/terraform/modules/network.
+    - from: [{ ipBlock: { cidr: 10.0.0.0/20 } }]
+      ports: [{ protocol: TCP, port: 8084 }]
 
   egress:
     # Google APIs: Pub/Sub, Transcoder, GCS.

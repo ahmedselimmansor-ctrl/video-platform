@@ -179,7 +179,21 @@ spec:
         - ipBlock: { cidr: 35.191.0.0/16 }
         - podSelector: { matchLabels: { app: api-gateway } }
       ports: [{ protocol: TCP, port: 8089 }]
-    - ports: [{ protocol: TCP, port: 8089 }]
+    # The managed-prometheus collector. Scoped to its namespace rather
+    # than left open: a rule with no `from` admits every pod in the
+    # cluster on this port, which silently negates any caller list
+    # above it.
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: gmp-system
+      ports: [{ protocol: TCP, port: 8089 }]
+    # Kubelet probes come from the node's own address, not from a pod,
+    # so the subnet's primary range admits them without admitting pods
+    # — those draw from the 'pods' secondary range. Must match
+    # infra/terraform/modules/network.
+    - from: [{ ipBlock: { cidr: 10.0.0.0/20 } }]
+      ports: [{ protocol: TCP, port: 8089 }]
   egress:
     # Google APIs (Pub/Sub) over Private Google Access.
     - to: [{ ipBlock: { cidr: 199.36.153.8/30 } }]

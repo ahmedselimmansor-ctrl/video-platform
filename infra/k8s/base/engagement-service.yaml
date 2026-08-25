@@ -42,6 +42,12 @@ spec:
     metadata:
       labels:
         app: engagement-service
+        # The gateway's egress policy selects `tier: backend`. NetworkPolicy
+        # needs both sides to allow the traffic, so without this label every
+        # gateway call here — view beacons, reactions, comments, watch progress
+        # — is dropped, even though this service's own ingress names the
+        # gateway explicitly.
+        tier: backend
       annotations:
         prometheus.io/scrape: "true"
         prometheus.io/port: "8085"
@@ -273,21 +279,40 @@ spec:
     - Egress
 
   ingress:
-    # Only the gateway and the feed service may call this. Nothing else in the
+    # Only the gateway and the ranker may call this. Nothing else in the
     # namespace has a reason to, and stating that explicitly means a future
     # service cannot start depending on it by accident.
+    #
+    # feed-service was listed here and is not any more: it makes no outbound
+    # calls at all, so the allowance permitted traffic that does not exist. Add
+    # it back together with a matching egress rule on feed-service if the
+    # ranker is ever wired in — one side alone is silently dropped.
     - from:
         - podSelector:
             matchLabels:
               app: api-gateway
+        # Reads watch progress for the "continue watching" generator.
         - podSelector:
             matchLabels:
-              app: feed-service
+              app: recommendation-service
       ports:
         - protocol: TCP
           port: 8085
         - protocol: TCP
           port: 9085
+
+    # The managed-prometheus collector. The HPA scales on
+    # http_requests_per_second, so without a scrape path the custom metric
+    # never arrives and the autoscaler silently falls back to its CPU
+    # guardrail — the lagging signal the design avoids.
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: gmp-system
+      ports: [{ protocol: TCP, port: 8085 }]
+    # Kubelet probes come from the node's own address, not from a pod.
+    - from: [{ ipBlock: { cidr: 10.0.0.0/20 } }]
+      ports: [{ protocol: TCP, port: 8085 }]
 
   egress:
     # Google APIs (Bigtable) over Private Google Access.

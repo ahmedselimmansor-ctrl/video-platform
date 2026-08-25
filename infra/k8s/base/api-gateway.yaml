@@ -259,6 +259,19 @@ spec:
         - protocol: TCP
           port: 3000
 
+    # The managed-prometheus collector. The HPA scales on
+    # http_requests_per_second, so without a scrape path the custom
+    # metric never arrives and the autoscaler silently falls back to
+    # its CPU guardrail — the lagging signal the design avoids.
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: gmp-system
+      ports: [{ protocol: TCP, port: 3000 }]
+    # Kubelet probes come from the node's own address, not from a pod.
+    - from: [{ ipBlock: { cidr: 10.0.0.0/20 } }]
+      ports: [{ protocol: TCP, port: 3000 }]
+
   egress:
     # Every backend it aggregates.
     - to:

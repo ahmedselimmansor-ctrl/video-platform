@@ -150,12 +150,43 @@ spec:
   ingress:
     - from:
         - podSelector: { matchLabels: { app: api-gateway } }
-        - podSelector: { matchLabels: { app: feed-service } }
+        # feed-service is deliberately not listed: its Ranker is nil and it
+        # makes no outbound calls, so the allowance permitted traffic that does
+        # not exist. Add it back with the matching egress rule on feed-service
+        # when the ranker is wired in — one side alone is silently dropped.
       ports:
         - { protocol: TCP, port: 8087 }
-    # Probes and the Prometheus scrape.
-    - ports: [{ protocol: TCP, port: 8087 }]
+    # The managed-prometheus collector. Scoped to its namespace rather
+    # than left open: a rule with no `from` admits every pod in the
+    # cluster on this port, which silently negates the caller list above
+    # it and lets any workload bypass the gateway's auth and rate limits.
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: gmp-system
+      ports: [{ protocol: TCP, port: 8087 }]
+    # Kubelet probes come from the node's own address, not from a pod, so
+    # the subnet's primary range admits them without admitting pods —
+    # those draw from the 'pods' secondary range. Must match
+    # infra/terraform/modules/network.
+    - from: [{ ipBlock: { cidr: 10.0.0.0/20 } }]
+      ports: [{ protocol: TCP, port: 8087 }]
   egress:
-    # Google APIs over Private Google Access.
+    # Google APIs over Private Google Access — BigQuery, for the watch signal.
     - to: [{ ipBlock: { cidr: 199.36.153.8/30 } }]
       ports: [{ protocol: TCP, port: 443 }]
+
+    # The three services candidate generation reads from. Without these every
+    # generator fails, and because this service degrades on purpose
+    # (return_exceptions=True) the failure is silent — an empty feed rather
+    # than an error anyone would notice.
+    - to: [{ podSelector: { matchLabels: { app: video-service } } }]
+      ports: [{ protocol: TCP, port: 8082 }]
+    - to: [{ podSelector: { matchLabels: { app: engagement-service } } }]
+      ports: [{ protocol: TCP, port: 8085 }]
+    - to: [{ podSelector: { matchLabels: { app: feed-service } } }]
+      ports: [{ protocol: TCP, port: 8086 }]
+
+    # Memorystore, for the shared watch-signal snapshot.
+    - to: [{ ipBlock: { cidr: 10.0.0.0/8 } }]
+      ports: [{ protocol: TCP, port: 6379 }]
