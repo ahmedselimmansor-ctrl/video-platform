@@ -43,7 +43,11 @@ infra/
   terraform/   GCP: GKE Autopilot, Spanner, Bigtable, BigQuery, GCS, Media CDN, LB
   k8s/         Kustomize bases + overlays, HPA, PDB, NetworkPolicy
 deploy/        docker-compose for local development
-tools/         Codegen, load tests, seed scripts
+pipelines/     Dataflow streaming jobs (Apache Beam)
+tools/
+  ci/          Consistency guards CI runs (see below)
+  secrets/     Secret Manager to Kubernetes sync, and key generation
+  smoke/       End-to-end HTTP driver
 ```
 
 ## Quick start (local)
@@ -92,7 +96,16 @@ make smoke        # drive the real HTTP paths end to end
 make lint         # run every linter
 make build        # build all container images
 make tf-plan      # terraform plan against the dev project
+
+make secrets-keygen   # generate the signing keys Terraform deliberately does not hold
+make secrets-check    # report which secrets have no value yet, changing nothing
+make secrets-sync     # bridge Secret Manager into the Kubernetes Secrets
+make pipeline-launch  # launch the watch-events Dataflow job
 ```
+
+Provisioning a new environment is two Terraform applies, for a reason worth
+knowing before the first one: see
+[the runbook](docs/05-runbook.md#provisioning-a-new-environment).
 
 `make smoke` compiles the Go services, runs them against the local dependency
 plane, and drives the paths the gateway actually calls. It exists because unit
@@ -113,6 +126,25 @@ twice.
 | Terraform | `fmt -check` and `validate` |
 | Kubernetes | `kubectl kustomize` per overlay |
 | Protobuf | `buf lint` and `buf breaking` against `main` |
+
+### Consistency guards
+
+Unit tests cannot see across a boundary. Most of what actually broke here was
+configuration referring to something nothing provided — a subscription no
+service consumed, a manifest naming a ConfigMap key the overlay did not define,
+a NetworkPolicy allowing a call in one direction only. Each of those looks
+correct in review and fails silently in production, so each became a check CI
+runs on every push:
+
+| Guard | What it refuses to let through |
+|---|---|
+| `tools/ci/check-workflow-matrix.py` | A workflow referencing a matrix key its job does not define. GitHub expands it to the empty string and runs the step somewhere else. |
+| `tools/ci/check-messaging-wiring.py` | A topic or subscription declared but not wired, in either direction. Unconsumed subscriptions grow an unacked backlog while the feature silently never happens. |
+| `tools/ci/check-manifest-refs.py` | A manifest reading a ConfigMap key or Secret that nothing creates — including the whole Terraform → sync → manifest chain. |
+| `tools/ci/check-network-policies.py` | A NetworkPolicy allowing traffic at one end only, a `from`-less rule admitting the entire cluster, or a service the metrics collector cannot reach. |
+
+Every one of them was written after finding the bug it now catches, and each is
+tested against that bug.
 | Migrations | applied to real Postgres, then re-applied to prove idempotency |
 
 All of it runs in [CI](.github/workflows/ci.yml) on every pull request.
