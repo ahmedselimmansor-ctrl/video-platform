@@ -16,7 +16,11 @@ from pathlib import Path
 
 import yaml
 
-MATRIX_REF = re.compile(r"matrix\.([A-Za-z_][A-Za-z0-9_-]*)")
+# Only inside a ${{ }} expression. Matching `matrix.` anywhere in the file
+# would flag ordinary text — this script's own filename contains
+# "matrix.py", which is exactly how the first version reported itself.
+EXPRESSION = re.compile(r"\$\{\{(.*?)\}\}", re.DOTALL)
+MATRIX_REF = re.compile(r"\bmatrix\.([A-Za-z_][A-Za-z0-9_-]*)")
 
 # Provided by GitHub on every matrix job, whether or not the matrix names them.
 BUILTIN_KEYS = {"include", "exclude"}
@@ -37,7 +41,10 @@ def referenced_keys(job: dict) -> set[str]:
     # str() rather than a recursive walk: every value that can carry an
     # expression stringifies to something containing it, and missing a nested
     # one would defeat the point of the check.
-    return set(MATRIX_REF.findall(str(job)))
+    keys: set[str] = set()
+    for expression in EXPRESSION.findall(str(job)):
+        keys |= set(MATRIX_REF.findall(expression))
+    return keys
 
 
 def main(paths: list[str]) -> int:
