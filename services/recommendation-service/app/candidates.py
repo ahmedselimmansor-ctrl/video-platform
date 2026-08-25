@@ -155,6 +155,8 @@ def _to_candidate(item: dict[str, object], source: Source) -> Candidate:
         owner_id=str(item.get("ownerId", "")),
         published_at=_parse_time(item.get("publishedAt")),
         source=source,
+        title=str(item.get("title", "") or ""),
+        thumbnail_url=str(item["thumbnailUrl"]) if item.get("thumbnailUrl") else None,
         view_count=int(item.get("viewCount", 0) or 0),
         like_count=int(item.get("likeCount", 0) or 0),
         dislike_count=int(item.get("dislikeCount", 0) or 0),

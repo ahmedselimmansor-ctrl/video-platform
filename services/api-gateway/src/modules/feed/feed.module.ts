@@ -5,7 +5,7 @@ import type { Request } from 'express';
 
 import { OptionalAuth, RequireScopes } from '../../common/auth';
 import { RateLimit } from '../../common/rate-limit/rate-limit.guard';
-import { FEED_UPSTREAM } from '../../upstream/upstream.module';
+import { FEED_UPSTREAM, RECOMMENDATION_UPSTREAM } from '../../upstream/upstream.module';
 import type { UpstreamClient } from '../../upstream/upstream.client';
 
 class FeedQueryDto {
@@ -14,18 +14,39 @@ class FeedQueryDto {
   @IsOptional() @IsString() country?: string;
 }
 
+/** The subset of recommendation-service's response this controller relays. */
+interface RankedFeed {
+  items: unknown[];
+  degraded?: boolean;
+}
+
 @ApiTags('feed')
 @Controller()
 export class FeedController {
-  constructor(@Inject(FEED_UPSTREAM) private readonly feed: UpstreamClient) {}
+  constructor(
+    @Inject(FEED_UPSTREAM) private readonly feed: UpstreamClient,
+    @Inject(RECOMMENDATION_UPSTREAM) private readonly recommendation: UpstreamClient,
+  ) {}
 
   /**
    * The home feed.
    *
-   * A feed is a suggestion, so it degrades rather than fails: if feed-service
-   * is unhealthy the response falls back to trending, which is cached and
-   * almost always available. An empty home page is a much worse outcome than
-   * a less personal one.
+   * Three sources, in descending order of how personal they are and ascending
+   * order of how likely they are to answer:
+   *
+   *   recommendation-service — ranked against the viewer's history and the
+   *   watch quality the warehouse has measured. Given 300ms; past that its
+   *   answer would arrive after the page has had to render without it.
+   *
+   *   feed-service — the viewer's subscriptions in chronological order. Not
+   *   personalised, but it is the viewer's own graph and it is cheap.
+   *
+   *   an empty list with a reason — said out loud rather than served silently,
+   *   because a home page that is quietly worse looks like a broken product
+   *   with no explanation.
+   *
+   * A feed is a suggestion. Every step down is better than an error page, and
+   * a slow personal feed is worse than a fast impersonal one.
    */
   @Get('feed/home')
   @OptionalAuth()
@@ -34,6 +55,26 @@ export class FeedController {
     const params = new URLSearchParams({ limit: String(query.limit) });
     if (query.cursor) params.set('cursor', query.cursor);
     if (query.country) params.set('country', query.country);
+
+    // null rather than a thrown error: the breaker's fallback is synchronous,
+    // and a sentinel keeps the "try the next source" decision here where the
+    // ordering is written down.
+    const ranked = await this.recommendation.call<RankedFeed | null>(
+      `/v1/recommendations?${params}`,
+      { from: request },
+      () => null,
+    );
+
+    if (ranked && ranked.items.length > 0) {
+      return {
+        items: ranked.items,
+        nextCursor: null,
+        // recommendation-service reports when one of its own candidate
+        // sources was unavailable. Relayed rather than swallowed, so the
+        // client can say "showing popular videos instead".
+        degraded: ranked.degraded ?? false,
+      };
+    }
 
     return this.feed.call<unknown>(`/v1/feed/home?${params}`, { from: request }, () => ({
       items: [],

@@ -37,6 +37,12 @@ class Candidate:
     owner_id: str
     published_at: datetime
     source: Source
+    # Carried through from the generators rather than looked up again. The
+    # upstreams already return these on every item, and dropping them would
+    # mean the caller had to re-fetch metadata this service has already read —
+    # an extra hop on the feed's critical path to recover data it threw away.
+    title: str = ""
+    thumbnail_url: str | None = None
     view_count: int = 0
     like_count: int = 0
     dislike_count: int = 0

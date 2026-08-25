@@ -143,6 +143,13 @@ class FeedItem(ApiModel):
     published_at: datetime
     reason: str
     score: float
+    # Enough to render a card without a second call. The field names match the
+    # VideoSummary every other feed endpoint returns, so a client does not have
+    # to special-case where its items came from.
+    title: str = ""
+    thumbnail_url: str | None = None
+    duration_ms: int | None = None
+    view_count: int | None = None
     progress_ms: int | None = None
     #: Only exposed outside production; useful when explaining a ranking.
     score_breakdown: dict[str, float] | None = None
@@ -193,6 +200,12 @@ def _to_item(candidate: Candidate) -> FeedItem:
         published_at=candidate.published_at,
         reason=str(candidate.source),
         score=round(candidate.score, 4),
+        title=candidate.title,
+        thumbnail_url=candidate.thumbnail_url,
+        # 0 means "not reported" on the way in, and would mean "a zero-length
+        # video" on the way out. Null says neither.
+        duration_ms=candidate.duration_ms or None,
+        view_count=candidate.view_count or None,
         progress_ms=candidate.progress_ms,
         # Never in production: the breakdown is debugging surface, and exposing
         # ranking internals publicly invites gaming.
