@@ -42,12 +42,20 @@ export interface FeedPage {
   degraded?: boolean;
 }
 
+export interface SearchPage {
+  query: string;
+  items: VideoSummary[];
+  degraded?: boolean;
+  reason?: string;
+}
+
 export const queryKeys = {
   video: (id: string) => ['video', id] as const,
   playback: (id: string) => ['playback', id] as const,
   homeFeed: () => ['feed', 'home'] as const,
   subscriptionFeed: () => ['feed', 'subscriptions'] as const,
   channelVideos: (handle: string) => ['channel', handle, 'videos'] as const,
+  search: (query: string) => ['search', query] as const,
 };
 
 export function useVideo(videoId: string) {
@@ -68,6 +76,28 @@ export function usePlaybackInfo(videoId: string) {
     staleTime: 30 * 60_000,
     retry: (failureCount, error) =>
       error instanceof ApiError ? error.isRetryable && failureCount < 3 : failureCount < 3,
+  });
+}
+
+/**
+ * Full-text search.
+ *
+ * Disabled for an empty query rather than fetching and discarding: the search
+ * page renders before anything is typed, and a request per keystroke on an
+ * empty box would be a request per page view for nothing. Debouncing lives in
+ * the page, so the key changes once the typing settles rather than on every
+ * character.
+ */
+export function useSearch(query: string) {
+  return useQuery({
+    queryKey: queryKeys.search(query),
+    queryFn: ({ signal }) =>
+      apiFetch<SearchPage>(`/v1/search?q=${encodeURIComponent(query)}&limit=30`, { signal }),
+    enabled: query.trim().length > 0,
+    // Results for a given query barely move, and a viewer refining a search
+    // often returns to a previous one. Serving that from cache makes the back
+    // button instant.
+    staleTime: 60_000,
   });
 }
 

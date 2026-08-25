@@ -17,11 +17,12 @@ from typing import Annotated
 import httpx
 from fastapi import FastAPI, Header, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, Field
+from pydantic import Field
 from pydantic_settings import BaseSettings
 
 from app.candidates import CandidateGenerator
 from app.ranking import Candidate, Source, ViewerContext, rank
+from app.schema import ApiModel
 from app.watch_signals import SignalRefresher, WatchSignals
 
 logger = logging.getLogger("recommendation")
@@ -136,7 +137,7 @@ app = FastAPI(
 )
 
 
-class FeedItem(BaseModel):
+class FeedItem(ApiModel):
     video_id: str
     owner_id: str
     published_at: datetime
@@ -147,7 +148,7 @@ class FeedItem(BaseModel):
     score_breakdown: dict[str, float] | None = None
 
 
-class FeedResponse(BaseModel):
+class FeedResponse(ApiModel):
     items: list[FeedItem]
     #: True when one or more candidate sources were unavailable, so the caller
     #: can decide whether to show a "showing popular videos instead" hint.

@@ -1,4 +1,7 @@
 import type { Metadata, Viewport } from 'next';
+import { Suspense } from 'react';
+
+import { SiteHeader } from '@/components/site-header';
 
 import { Providers } from './providers';
 import './globals.css';
@@ -33,6 +36,12 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           >
             Skip to content
           </a>
+          {/* The header reads the query string, which suspends during
+              prerender, so it needs its own boundary — otherwise every page
+              that renders it is pushed to client-side rendering. */}
+          <Suspense fallback={<div className="h-[57px] border-b border-border" />}>
+            <SiteHeader />
+          </Suspense>
           <main id="main">{children}</main>
         </Providers>
       </body>

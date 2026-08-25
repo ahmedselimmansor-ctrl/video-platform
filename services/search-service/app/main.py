@@ -20,8 +20,9 @@ from typing import Annotated, Any
 import asyncpg
 from fastapi import FastAPI, Query, Request
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel
 from pydantic_settings import BaseSettings
+
+from app.schema import ApiModel
 
 logger = logging.getLogger("search")
 
@@ -65,7 +66,7 @@ app = FastAPI(
 )
 
 
-class SearchHit(BaseModel):
+class SearchHit(ApiModel):
     video_id: str
     owner_id: str
     title: str
@@ -75,7 +76,7 @@ class SearchHit(BaseModel):
     rank: float
 
 
-class SearchResponse(BaseModel):
+class SearchResponse(ApiModel):
     query: str
     items: list[SearchHit]
     next_cursor: str | None = None
