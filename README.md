@@ -48,6 +48,7 @@ tools/
   ci/          Consistency guards CI runs (see below)
   secrets/     Secret Manager to Kubernetes sync, and key generation
   smoke/       End-to-end HTTP driver
+  dlq-replay/  Re-publishes dead-lettered messages after a fix
 ```
 
 ## Quick start (local)
@@ -142,6 +143,7 @@ runs on every push:
 | `tools/ci/check-messaging-wiring.py` | A topic or subscription declared but not wired, in either direction. Unconsumed subscriptions grow an unacked backlog while the feature silently never happens. |
 | `tools/ci/check-manifest-refs.py` | A manifest reading a ConfigMap key or Secret that nothing creates — including the whole Terraform → sync → manifest chain. |
 | `tools/ci/check-network-policies.py` | A NetworkPolicy allowing traffic at one end only, a `from`-less rule admitting the entire cluster, or a service the metrics collector cannot reach. |
+| `tools/ci/check-doc-links.py` | A doc pointing at a file, heading, or path that does not exist — found while following the runbook's own DLQ replay command, which named a tool that was not there. |
 
 Every one of them was written after finding the bug it now catches, and each is
 tested against that bug.

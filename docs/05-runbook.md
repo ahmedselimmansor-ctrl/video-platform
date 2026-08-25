@@ -116,9 +116,22 @@ gcloud pubsub subscriptions pull video-uploaded-dlq --limit=10 --auto-ack=false
 | Job succeeded, publish event lost | Re-publish `video.transcoded` — every consumer is idempotent |
 
 ```bash
-# Safe: consumers dedupe on (video_id, ladder_version)
-go run ./tools/replay --topic=video.transcoded --video-id=<id>
+# Look first. -inspect prints what is waiting without consuming or acking it,
+# so a wrong guess about the cause costs nothing.
+go run ./tools/dlq-replay -project "$PROJECT_ID" -topic video.transcoded -inspect
+
+# Replay one video, once the fix is deployed. -filter matches a substring of
+# the payload, so the video ID selects that video's messages.
+go run ./tools/dlq-replay -project "$PROJECT_ID" -topic video.transcoded -filter <video_id>
+
+# Replay everything on the topic.
+go run ./tools/dlq-replay -project "$PROJECT_ID" -topic video.transcoded
 ```
+
+Replaying is safe: every consumer dedupes — video-service on
+`(video_id, ladder_version)`, feed-service and notification-service on the
+event ID. A message sitting in a DLQ is a bug rather than a retry, though, so
+replaying before the cause is fixed just refills the DLQ.
 
 ### Rate limiter rejecting valid traffic
 
@@ -130,7 +143,7 @@ kubectl exec -it deploy/api-gateway -- redis-cli -h $REDIS_HOST info stats
 kubectl logs -l app=api-gateway | grep -c 'rate_limit_fail_open'
 ```
 
-Verified in `services/api-gateway/src/common/rate-limit/rate-limit.guard.spec.ts`.
+Verified in `services/api-gateway/src/common/rate-limit/token-bucket.spec.ts`.
 
 ---
 

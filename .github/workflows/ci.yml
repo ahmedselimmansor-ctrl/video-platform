@@ -100,6 +100,25 @@ jobs:
         working-directory: services
         run: go test -race -count=1 ./pkg/... ./upload-service/... ./transcode-service/... ./engagement-service/... ./feed-service/...
 
+
+      - name: Operator tools
+
+        # dlq-replay is its own module, outside the workspace, so nothing
+
+        # above compiles it. It is the tool an on-call engineer reaches for
+
+        # during an incident, which is the worst possible moment to find out
+
+        # it no longer builds.
+
+        working-directory: tools/dlq-replay
+
+        run: |
+
+          go build ./...
+
+          go vet ./...
+
   node:
     name: Node services
     runs-on: ubuntu-latest
@@ -405,6 +424,21 @@ jobs:
           terraform init -backend=false
           terraform validate
         working-directory: infra/terraform
+
+      - name: Documentation references
+
+        # Nothing compiles a doc, so a path stays in the file long after the
+
+        # code moved — and the moment it costs something is the moment
+
+        # someone is following it under pressure. The runbook's DLQ replay
+
+        # command named a tool that did not exist, with a flag that did not
+
+        # either.
+
+        run: python3 tools/ci/check-doc-links.py
+
 
       - name: Network policies
 

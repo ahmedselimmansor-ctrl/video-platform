@@ -4,7 +4,7 @@
 // A message in a DLQ is a bug, not a retry: something about it could not be
 // processed after five attempts. Once the cause is fixed, replaying is safe
 // because every consumer in the platform is idempotent — see
-// docs/01-system-design.md#idempotency-retry-and-backoff.
+// docs/01-system-design.md#idempotency-retry-exponential-backoff.
 //
 //	# See what is waiting, without consuming it
 //	dlq-replay -project shany-prod -topic video.transcoded -inspect

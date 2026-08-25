@@ -61,7 +61,7 @@ interruption restarts from zero. Instead:
 
 The signed URL is scoped tightly: single object name, exact `Content-Type`, maximum
 `Content-Length`, 30-minute expiry. See
-[`services/upload-service/internal/storage/signer.go`](../services/upload-service/internal/storage/signer.go).
+[`services/upload-service/internal/storage/storage.go`](../services/upload-service/internal/storage/storage.go).
 
 ### Idempotency
 

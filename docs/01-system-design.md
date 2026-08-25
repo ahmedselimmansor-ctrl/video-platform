@@ -96,7 +96,7 @@ read(token) → if token is set and newer than cache entry:
 
 This gives read-your-writes for the one user who needs it, at the cost of one uncached read,
 without forcing strong consistency on the other million viewers. Implemented in
-`services/video-service` (`ConsistencyToken`) and `services/engagement-service/internal/consistency`.
+`services/jvm/video-service` (`ConsistencyToken`) and `services/engagement-service/internal/comments`.
 
 ---
 
@@ -210,7 +210,7 @@ Mutating REST endpoints accept `Idempotency-Key`. The gateway (and `upload-servi
 - Key seen, complete → return the stored response verbatim, never re-execute.
 - Key seen, in flight → return `409 Conflict` with `Retry-After`.
 
-Implemented in [`services/upload-service/internal/idempotency`](../services/upload-service/internal/idempotency) and the gateway's `IdempotencyInterceptor`.
+Implemented in [`services/upload-service/internal/service`](../services/upload-service/internal/service) and the gateway's `IdempotencyInterceptor`.
 
 ### Natural idempotency
 

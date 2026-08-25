@@ -130,7 +130,7 @@ Asynchronous (Pub/Sub, at-least-once):
 - feed fan-out, notification delivery, analytics export
 
 Every async consumer is idempotent because Pub/Sub is at-least-once. See
-[System design § Idempotency](01-system-design.md#idempotency-retry-and-backoff).
+[System design § Idempotency](01-system-design.md#idempotency-retry-exponential-backoff).
 
 ## Related documents
 

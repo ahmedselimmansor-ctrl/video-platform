@@ -2,7 +2,7 @@
 // with full jitter, bounded attempts, and an explicit notion of which failures
 // are worth retrying at all.
 //
-// The policy is described in docs/01-system-design.md#idempotency-retry-and-backoff
+// The policy is described in docs/01-system-design.md#idempotency-retry-exponential-backoff
 // and is implemented identically in the JVM, Node, and Python services.
 package retry
 
