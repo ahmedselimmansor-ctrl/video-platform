@@ -11,6 +11,9 @@ import (
 	"syscall"
 	"time"
 
+	"cloud.google.com/go/pubsub"
+
+	"github.com/shany-app/shany/services/feed-service/internal/consumer"
 	"github.com/shany-app/shany/services/feed-service/internal/fanout"
 	"github.com/shany-app/shany/services/feed-service/internal/rest"
 	"github.com/shany-app/shany/services/feed-service/internal/rpc"
@@ -101,7 +104,17 @@ func run() error {
 		}},
 	})
 
-	errCh := make(chan error, 2)
+	// Fan-out is event-driven: video-service announces a video once it is
+	// playable and this consumer materialises it into subscriber feeds. The
+	// upload path must not block on writing to a million feeds, so nothing
+	// here is on a request path.
+	stopConsumer, err := startConsumer(ctx, cfg, svc, logger)
+	if err != nil {
+		return err
+	}
+	defer stopConsumer()
+
+	errCh := make(chan error, 3)
 	go func() { errCh <- grpcx.Serve(grpcServer, cfg.GRPCPort, logger) }()
 	go func() { errCh <- httpServer.Start() }()
 
@@ -168,4 +181,46 @@ func buildStore(ctx context.Context, cfg config.Base, logger *slog.Logger) (stor
 	logger.Info("connected to bigtable",
 		slog.String("project", cfg.ProjectID), slog.String("instance", instance))
 	return bt, nil
+}
+
+// startConsumer subscribes to video.published, when Pub/Sub is configured.
+//
+// A missing subscription disables the consumer instead of failing startup. The
+// HTTP fan-out endpoint still works, which is what the smoke test and local
+// development use, and a feed-service that refuses to serve reads because it
+// cannot reach Pub/Sub would convert a messaging outage into a read outage.
+func startConsumer(ctx context.Context, cfg config.Base, svc *service.Service, logger *slog.Logger) (func(), error) {
+	subID := config.String("SUB_VIDEO_PUBLISHED", "")
+	if subID == "" || cfg.ProjectID == "" {
+		logger.Warn("fan-out consumer disabled",
+			slog.String("reason", "SUB_VIDEO_PUBLISHED or GCP_PROJECT_ID not set"))
+		return func() {}, nil
+	}
+
+	client, err := pubsub.NewClient(ctx, cfg.ProjectID)
+	if err != nil {
+		return nil, fmt.Errorf("create pubsub client: %w", err)
+	}
+
+	maxOutstanding, err := config.Int("PUBSUB_MAX_OUTSTANDING", 20)
+	if err != nil {
+		client.Close()
+		return nil, err
+	}
+
+	consumerCtx, cancel := context.WithCancel(ctx)
+	c := consumer.New(client, subID, svc, logger, consumer.Options{MaxOutstanding: maxOutstanding})
+
+	go func() {
+		if err := c.Run(consumerCtx); err != nil && !errors.Is(err, context.Canceled) {
+			logger.Error("fan-out consumer stopped", slog.String("error", err.Error()))
+		}
+	}()
+
+	return func() {
+		cancel()
+		if err := client.Close(); err != nil {
+			logger.Warn("closing pubsub client", slog.String("error", err.Error()))
+		}
+	}, nil
 }

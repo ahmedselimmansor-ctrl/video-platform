@@ -23,6 +23,16 @@ locals {
       ordered   = false
       retention = "604800s" # 7 days
     }
+    "video.published" = {
+      # Emitted by video-service once a video is playable. Distinct from
+      # video.transcoded because that event comes from transcode-service, which
+      # knows renditions and durations but not who owns the video or what it is
+      # called — and a feed row needs a title and a thumbnail. Having
+      # feed-service call back for each event would put video-service in the
+      # fan-out path instead.
+      ordered   = true
+      retention = "604800s" # 7 days
+    }
     "engagement.view" = {
       # The highest-volume topic by far. Ordering here would cap throughput per
       # key and buy nothing — views are aggregated, not sequenced.
@@ -64,12 +74,13 @@ locals {
       ack    = 30
       filter = ""
     }
-    "video-transcoded-feed-sub" = {
-      topic = "video.transcoded"
+    "video-published-feed-sub" = {
+      topic = "video.published"
       ack   = 60
-      # Only published videos need a fan-out; a failed transcode has nothing to
-      # distribute, and filtering server-side keeps those messages off the wire.
-      filter = "attributes.status = \"ready\""
+      # Public videos only. A private or unlisted upload must not appear in a
+      # subscriber's feed, and filtering server-side keeps those messages off
+      # the wire rather than relying on every consumer to remember the check.
+      filter = "attributes.visibility = \"public\""
     }
     "video-transcoded-notify-sub" = {
       topic  = "video.transcoded"

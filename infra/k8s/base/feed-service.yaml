@@ -54,6 +54,11 @@ spec:
             # Above this many subscribers a channel switches to read-time
             # fan-out. Tunable without a rebuild — see docs/02-data-model.md.
             - { name: FEED_FANOUT_THRESHOLD, value: "100000" }
+
+            # Fan-out is event-driven. The upload path must not block on
+            # writing to a million subscriber feeds, so this is never reached
+            # from a request.
+            - { name: SUB_VIDEO_PUBLISHED, value: video-published-feed-sub }
           resources:
             requests: { cpu: 250m, memory: 256Mi }
             limits: { memory: 512Mi }

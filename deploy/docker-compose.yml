@@ -85,7 +85,7 @@ services:
   # Speaks the GCS JSON API including resumable uploads, so upload-service's
   # signed-session flow and the browser's chunked PUTs work end to end.
   gcs:
-    image: fsouza/fake-gcs-server:latest
+    image: fsouza/fake-gcs-server:1.56.1
     command:
       - -scheme
       - http
@@ -102,7 +102,7 @@ services:
   # container keeps the bucket layout in code rather than in a README step
   # everyone forgets.
   gcs-init:
-    image: curlimages/curl:latest
+    image: curlimages/curl:8.21.0
     depends_on:
       - gcs
     entrypoint:
@@ -183,7 +183,7 @@ services:
   # OpenTelemetry exporters are identical, so a trace that looks right here
   # looks right there.
   jaeger:
-    image: jaegertracing/all-in-one:1.62
+    image: jaegertracing/all-in-one:1.62.0
     environment:
       COLLECTOR_OTLP_ENABLED: "true"
     ports:

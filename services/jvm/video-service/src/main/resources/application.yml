@@ -47,6 +47,19 @@ shany:
     signing-key: ${CDN_SIGNING_KEY:}
   scheduled-publish:
     interval: ${SCHEDULED_PUBLISH_INTERVAL_MS:60000}
+  messaging:
+    # Off by default. A Subscriber that cannot authenticate fails the whole
+    # application context rather than just its own feature, so local runs and
+    # tests get no messaging at all instead of a context that will not start.
+    # The deployed manifests turn it on.
+    enabled: ${MESSAGING_ENABLED:false}
+    project-id: ${GCP_PROJECT_ID:}
+    # Where transcode outcomes arrive. Without this consumer a video encodes
+    # successfully and stays `processing` forever.
+    transcoded-subscription: ${SUB_VIDEO_TRANSCODED:video-transcoded-video-sub}
+    # Announced once a video becomes playable; feed-service fans out from it.
+    video-published-topic: ${TOPIC_VIDEO_PUBLISHED:video.published}
+    parallel-pull-count: ${PUBSUB_PARALLEL_PULL:2}
 
 management:
   endpoints:

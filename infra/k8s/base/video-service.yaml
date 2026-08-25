@@ -56,6 +56,17 @@ spec:
               valueFrom: { configMapKeyRef: { name: shany-config, key: cdn_base_url } }
             - name: CDN_SIGNING_KEY
               valueFrom: { secretKeyRef: { name: shany-cdn, key: signing_key } }
+
+            # The transcode callback path. Without this consumer a video
+            # encodes successfully, the manifests land in the bucket, and the
+            # row stays `processing` forever with nothing in any log to say
+            # why — the one incident in the runbook no code path could reach.
+            - name: GCP_PROJECT_ID
+              valueFrom: { configMapKeyRef: { name: shany-config, key: project_id } }
+            - { name: MESSAGING_ENABLED, value: "true" }
+            - { name: SUB_VIDEO_TRANSCODED, value: video-transcoded-video-sub }
+            # Announced once a video is playable; feed-service fans out from it.
+            - { name: TOPIC_VIDEO_PUBLISHED, value: video.published }
           resources:
             requests: { cpu: 500m, memory: 768Mi }
             limits: { memory: 1536Mi }

@@ -113,8 +113,12 @@ locals {
     # pipeline. Publisher, not editor: this service writes to one topic and has
     # no business creating or deleting them.
     "engagement-service" = ["roles/bigtable.user", "roles/pubsub.publisher"]
-    "feed-service"       = ["roles/bigtable.user", "roles/redis.viewer"]
-    "video-service"      = ["roles/spanner.databaseUser"]
+    # subscriber, not editor: feed-service pulls video.published and has no
+    # business creating or deleting subscriptions.
+    "feed-service" = ["roles/bigtable.user", "roles/redis.viewer", "roles/pubsub.subscriber"]
+    # Both halves of the callback path — consumes transcode outcomes, then
+    # announces the result on video.published.
+    "video-service" = ["roles/spanner.databaseUser", "roles/pubsub.subscriber", "roles/pubsub.publisher"]
     # No project-wide secretmanager.secretAccessor here. That grant would let
     # identity-service read every secret in the project, including the CDN
     # signing key and every other service's database password. Read access is

@@ -19,6 +19,10 @@ dependencies {
 
     implementation(libs.micrometer.prometheus)
 
+    // Version comes from the BOM, not the dependency line.
+    implementation(platform(libs.gcp.libraries.bom))
+    implementation(libs.gcp.pubsub)
+
     testImplementation(libs.spring.boot.starter.test)
     testRuntimeOnly(libs.h2)
     testImplementation(libs.testcontainers.junit)

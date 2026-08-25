@@ -27,12 +27,17 @@ From the creator pressing "upload" to a viewer seeing the first frame.
                                      │  GCS: shany-media      │
                                      └───────────┬────────────┘
                             9. video.transcoded  │
-              ┌──────────────────────────────────┼─────────────────────┐
-              ▼                                  ▼                     ▼
-      video-service                       feed-service         notification-service
-      (status=ready)                      (fan-out)            (subscriber push)
-                                                 │
-                                    10. Media CDN pulls on first request
+              ┌──────────────────────────────────┴─────────────────────┐
+              ▼                                                        ▼
+      video-service                                          notification-service
+      (status=ready)                                          (subscriber push)
+              │
+              │ 10. video.published (owner, title, thumbnail)
+              ▼
+      feed-service
+      (fan-out)
+              │
+                                    11. Media CDN pulls on first request
                                                  ▼
                                             ┌─────────┐
                                             │ Viewer  │
@@ -181,12 +186,26 @@ achievable.
 
 ## 9. Publication
 
-`transcode-service` publishes `video.transcoded` with ordering key `video_id`, and three
+Publication is two hops, not one.
+
+`transcode-service` publishes `video.transcoded` with ordering key `video_id`. Two
 consumers react:
 
 1. **video-service** — flips `status` to `ready`, writes manifest URLs, invalidates `video:meta:{id}`, and if `visibility=public` sets `published_at`.
-2. **feed-service** — fans out to subscribers (write-fanout under the threshold, read-fanout above it).
-3. **notification-service** — pushes to subscribers with `notify=all`, rate-limited to 3 notifications per channel per day.
+2. **notification-service** — pushes to subscribers with `notify=all`, rate-limited to 3 notifications per channel per day.
+
+video-service then publishes **`video.published`**, and **feed-service** fans that out to
+subscribers (write-fanout under the threshold, read-fanout above it).
+
+The extra hop is deliberate. `video.transcoded` comes from transcode-service, which knows
+renditions and durations but not who owns the video or what it is called — and a feed row
+needs a title and a thumbnail. The alternative is feed-service calling back to video-service
+for every event, which puts video-service's availability directly in the fan-out path. The
+service that owns the metadata emits it instead.
+
+The subscription is filtered server-side on `attributes.visibility = "public"`, so a private
+or unlisted upload never reaches the fan-out at all rather than relying on the consumer to
+remember the check.
 
 On failure the job retries with exponential backoff; after 5 attempts the video moves to
 `status=failed`, the creator is notified with the concrete reason, and the DLQ message is

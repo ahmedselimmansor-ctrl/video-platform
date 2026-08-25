@@ -8,6 +8,10 @@ grpcSpringBoot = "3.1.0.RELEASE"
 jjwt = "0.12.6"
 spannerJdbc = "2.28.0"
 testcontainers = "1.20.6"
+# The GCP BOM, so every google-cloud-* artifact resolves to one tested set.
+# Pinning them individually is how you end up with two gRPC versions on the
+# classpath and a NoSuchMethodError at runtime rather than at build time.
+gcpLibraries = "26.50.0"
 kotlin = "2.1.20"
 
 [libraries]
@@ -32,6 +36,8 @@ h2 = { module = "com.h2database:h2" }
 flyway-core = { module = "org.flywaydb:flyway-core" }
 flyway-postgresql = { module = "org.flywaydb:flyway-database-postgresql" }
 spanner-jdbc = { module = "com.google.cloud:google-cloud-spanner-jdbc", version.ref = "spannerJdbc" }
+gcp-libraries-bom = { module = "com.google.cloud:libraries-bom", version.ref = "gcpLibraries" }
+gcp-pubsub = { module = "com.google.cloud:google-cloud-pubsub" }
 
 # JWT
 jjwt-api = { module = "io.jsonwebtoken:jjwt-api", version.ref = "jjwt" }
