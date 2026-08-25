@@ -406,6 +406,25 @@ jobs:
           terraform validate
         working-directory: infra/terraform
 
+      - name: Manifest references
+
+        # Kubernetes accepts a reference to a key that does not exist and
+
+        # fails at container start, or — with optional: true — starts fine
+
+        # and runs on an empty value. This also checks the whole secret
+
+        # chain: Terraform creates it, sync.sh maps it, the manifest reads
+
+        # it, and a break at any link presents far from its cause.
+
+        run: |
+
+          pip install --quiet pyyaml
+
+          python3 tools/ci/check-manifest-refs.py
+
+
       - name: Messaging wiring
 
         # A subscription a manifest names but Terraform does not create

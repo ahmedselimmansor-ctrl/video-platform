@@ -124,10 +124,12 @@ locals {
     # signing key and every other service's database password. Read access is
     # granted per secret in modules/secrets instead, which is only enforcement
     # if nothing hands out the project-level role alongside it.
-    "identity-service"       = ["roles/spanner.databaseUser"]
-    "api-gateway"            = ["roles/redis.viewer"]
-    "notification-service"   = ["roles/pubsub.subscriber"]
-    "recommendation-service" = ["roles/bigquery.jobUser", "roles/bigquery.dataViewer"]
+    "identity-service"     = ["roles/spanner.databaseUser"]
+    "api-gateway"          = ["roles/redis.viewer"]
+    "notification-service" = ["roles/pubsub.subscriber"]
+    # jobUser to run the watch-signal query, dataViewer to read its results,
+    # and redis.viewer for the shared snapshot every replica warms from.
+    "recommendation-service" = ["roles/bigquery.jobUser", "roles/bigquery.dataViewer", "roles/redis.viewer"]
     "search-service"         = ["roles/cloudsql.client"]
   }
 

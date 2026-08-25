@@ -109,7 +109,7 @@ Degraded responses are explicit product decisions, not accidents:
 | View counts, like counts, watch history, feeds | **Bigtable** | Millions of counter increments/sec; single-row atomicity is enough; no joins. |
 | Video/thumbnail/manifest bytes | **Cloud Storage** | Multi-region, 11-nines durability, native CDN origin. |
 | Session cache, hot metadata, rate-limit buckets | **Memorystore (Redis)** | Sub-ms p99, per-region. Loss is survivable — everything is rebuildable. |
-| Watch events, impressions, funnels | **BigQuery** (via Dataflow) | Petabyte analytics; feeds the recommendation training pipeline. |
+| Watch events, impressions, funnels | **BigQuery** (via Dataflow) | Petabyte analytics. Feeds creator dashboards, and the measured watch-quality signal the ranker uses — refreshed on an interval, never queried from a request. |
 | Comments, notifications | **Postgres (Cloud SQL)** | Moderate volume, relational, and the ops model is simpler than Spanner for these. |
 
 Local development substitutes Postgres for Spanner (the schema is written to be portable),

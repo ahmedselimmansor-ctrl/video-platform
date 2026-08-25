@@ -10,7 +10,7 @@ from __future__ import annotations
 import asyncio
 import logging
 from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 from datetime import UTC, datetime
 from typing import Annotated
 
@@ -22,6 +22,7 @@ from pydantic_settings import BaseSettings
 
 from app.candidates import CandidateGenerator
 from app.ranking import Candidate, Source, ViewerContext, rank
+from app.watch_signals import SignalRefresher, WatchSignals
 
 logger = logging.getLogger("recommendation")
 
@@ -43,6 +44,17 @@ class Settings(BaseSettings):
     #: enough that scoring stays trivial.
     candidate_pool: int = 300
 
+    #: Measured watch quality, from the analytics warehouse. Off by default:
+    #: local runs and tests have no BigQuery, and the ranker falls back to its
+    #: duration heuristic rather than the service refusing to start.
+    watch_signals_enabled: bool = False
+    #: Fully-qualified dataset, e.g. shany-prod.shany_analytics_prod
+    watch_signals_dataset: str = ""
+    #: Refresh interval. The data is a daily rollup, so refreshing faster buys
+    #: nothing and costs a query.
+    watch_signals_refresh_seconds: float = 900.0
+    watch_signals_window_days: int = 7
+
 
 settings = Settings()
 
@@ -62,10 +74,58 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         engagement_service_url=settings.engagement_service_url,
         feed_service_url=settings.feed_service_url,
     )
+    app.state.watch_signals = WatchSignals()
+    app.state.signal_task = None
+    app.state.redis = None
+
+    if settings.watch_signals_enabled and settings.watch_signals_dataset:
+        app.state.redis, refresher = _build_refresher(app.state.watch_signals)
+        # Background, never awaited on a request. BigQuery takes seconds and
+        # this service answers in 200ms.
+        app.state.signal_task = asyncio.create_task(refresher.run())
+    else:
+        logger.info("watch signals disabled, ranking falls back to the duration heuristic")
+
     try:
         yield
     finally:
+        if app.state.signal_task is not None:
+            app.state.signal_task.cancel()
+            # Awaited so the task actually finishes before the loop closes;
+            # cancel() only requests it.
+            with suppress(asyncio.CancelledError):
+                await app.state.signal_task
+        if app.state.redis is not None:
+            await app.state.redis.aclose()
         await app.state.http.aclose()
+
+
+def _build_refresher(signals: WatchSignals) -> tuple[object, SignalRefresher]:
+    """Wires the warehouse query and the shared cache.
+
+    Imported here rather than at module scope so the BigQuery and Redis clients
+    are only constructed when the feature is on — a local run without
+    credentials must not pay for them, or fail on them.
+    """
+    import redis.asyncio as redis_asyncio
+    from google.cloud import bigquery
+
+    from app.warehouse import BigQueryWatchStats
+
+    client = redis_asyncio.from_url(settings.redis_url, decode_responses=True)
+    query = BigQueryWatchStats(
+        bigquery.Client(),
+        settings.watch_signals_dataset,
+        window_days=settings.watch_signals_window_days,
+    )
+    logger.info("watch signals enabled", extra={"dataset": settings.watch_signals_dataset})
+
+    return client, SignalRefresher(
+        signals,
+        query_rows=query,
+        redis=client,
+        interval_seconds=settings.watch_signals_refresh_seconds,
+    )
 
 
 app = FastAPI(
@@ -117,7 +177,7 @@ async def recommendations(
             x_user_id, country, settings.candidate_pool
         )
 
-    ranked = rank(candidates, viewer, limit=limit)
+    ranked = rank(candidates, viewer, limit=limit, signals=request.app.state.watch_signals)
 
     return FeedResponse(
         items=[_to_item(c) for c in ranked],

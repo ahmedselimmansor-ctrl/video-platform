@@ -40,6 +40,8 @@ configMapGenerator:
       - media_bucket_uri=gs://shany-media-dev
       - uploads_bucket=shany-uploads-dev
       - cdn_base_url=https://cdn.shany.app
+      # Fully-qualified BigQuery dataset the ranker reads its watch signal from.
+      - analytics_dataset=shany-dev.shany_analytics_dev
       - token_issuer=https://api.shany.app
       - token_audience=shany-api
       - jwks_url=http://identity-service:8081/v1/auth/.well-known/jwks.json

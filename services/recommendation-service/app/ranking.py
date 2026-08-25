@@ -12,6 +12,12 @@ import math
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from enum import StrEnum
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    # Type-only: scoring stays a pure function of its inputs, with no runtime
+    # dependency on the warehouse plumbing.
+    from app.watch_signals import VideoSignal, WatchSignals
 
 
 class Source(StrEnum):
@@ -111,13 +117,29 @@ def affinity_score(candidate: Candidate, viewer: ViewerContext) -> float:
     return min(score, 1.0)
 
 
-def quality_score(candidate: Candidate) -> float:
-    """Penalises formats that correlate with low completion.
+def quality_score(candidate: Candidate, signal: VideoSignal | None = None) -> float:
+    """How well this video actually holds a viewer.
 
-    Very short and very long videos both under-perform in a general feed — the
-    first because there is nothing to watch, the second because it demands a
-    commitment the viewer has not made yet.
+    When the warehouse has measured it, that measurement wins: completion rate
+    is the thing the duration heuristic below is a proxy for, and a proxy should
+    not outvote the quantity it stands in for. Rebuffering is subtracted
+    separately — a video that stalls is a bad recommendation however good the
+    content is, and completion alone would not catch it because viewers who
+    sit through the stalls still register as having watched.
+
+    Without a measurement it falls back to the heuristic. That case is not an
+    error: a video published an hour ago has no data, and scoring it as though
+    it had measured badly would keep every new upload out of the feed — which
+    would stop it ever accumulating the data that would let it in.
     """
+    if signal is not None:
+        completion = signal.completion_rate(candidate.duration_ms)
+        # Half a second of stall per session costs about a tenth of the score;
+        # five seconds costs the full penalty. Capped so one bad night of CDN
+        # data cannot bury a video permanently.
+        rebuffer_penalty = min(signal.rebuffer_ms / 5_000.0, 0.2)
+        return max(completion - rebuffer_penalty, 0.05)
+
     minutes = candidate.duration_ms / 60_000.0
     if minutes <= 0:
         return 0.5
@@ -132,7 +154,12 @@ def quality_score(candidate: Candidate) -> float:
     return 0.6
 
 
-def score_candidate(candidate: Candidate, viewer: ViewerContext, now: datetime) -> Candidate:
+def score_candidate(
+    candidate: Candidate,
+    viewer: ViewerContext,
+    now: datetime,
+    signals: WatchSignals | None = None,
+) -> Candidate:
     """Scores one candidate and records the breakdown.
 
     The breakdown is kept because "why is this video in my feed" is a question
@@ -143,7 +170,9 @@ def score_candidate(candidate: Candidate, viewer: ViewerContext, now: datetime) 
         "recency": recency_score(candidate.published_at, now),
         "engagement": engagement_score(candidate),
         "affinity": affinity_score(candidate, viewer),
-        "quality": quality_score(candidate),
+        "quality": quality_score(
+            candidate, signals.get(candidate.video_id) if signals is not None else None
+        ),
         "diversity": 0.0,
     }
 
@@ -168,6 +197,7 @@ def rank(
     viewer: ViewerContext,
     limit: int,
     now: datetime | None = None,
+    signals: WatchSignals | None = None,
 ) -> list[Candidate]:
     """Scores, deduplicates, and diversifies.
 
@@ -192,7 +222,7 @@ def rank(
         seen.add(candidate.video_id)
         unique.append(candidate)
 
-    scored = [score_candidate(c, viewer, now) for c in unique]
+    scored = [score_candidate(c, viewer, now, signals) for c in unique]
     scored.sort(key=lambda c: c.score, reverse=True)
 
     return _diversify(scored, limit)

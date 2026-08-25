@@ -53,6 +53,20 @@ spec:
               value: http://engagement-service:8085
             - name: VIDEO_SERVICE_URL
               value: http://video-service:8082
+
+            # Measured watch quality from the analytics warehouse: the ranker's
+            # duration heuristic is a proxy for completion, and this is the
+            # thing it stands in for. Queried on an interval in the background,
+            # never on the request path — a query planner that can take thirty
+            # seconds has no business behind a 200ms budget.
+            - { name: WATCH_SIGNALS_ENABLED, value: "true" }
+            - name: WATCH_SIGNALS_DATASET
+              valueFrom: { configMapKeyRef: { name: shany-config, key: analytics_dataset } }
+            # Shared through Redis so N replicas cost one query rather than N,
+            # and a restarting pod warms from the cache instead of ranking
+            # blind until its first refresh returns.
+            - name: REDIS_URL
+              valueFrom: { secretKeyRef: { name: shany-redis, key: url } }
           resources:
             requests: { cpu: 250m, memory: 512Mi }
             limits: { memory: 1Gi }

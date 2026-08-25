@@ -16,6 +16,7 @@ configMapGenerator:
       - media_bucket_uri=gs://shany-media-prod
       - uploads_bucket=shany-uploads-prod
       - cors_origins=https://shany.app
+      - analytics_dataset=shany-prod.shany_analytics_prod
 
 images:
   - name: us-central1-docker.pkg.dev/PROJECT_ID/shany/api-gateway
