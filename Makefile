@@ -153,7 +153,10 @@ fmt: ## Format everything
 ##@ Build
 
 .PHONY: build
-build: ## Build every container image
+# Depends on proto: the stubs are generated rather than committed, and Docker
+# builds from the filesystem, so an image built without them fails on a
+# package that exists nowhere in the checkout.
+build: proto ## Build every container image
 	for svc in $(GO_SERVICES); do \
 		if [ -f services/$$svc/Dockerfile ]; then \
 			docker build -f services/$$svc/Dockerfile --build-arg SERVICE=$$svc -t $(REGISTRY)/$$svc:$(IMAGE_TAG) .; \

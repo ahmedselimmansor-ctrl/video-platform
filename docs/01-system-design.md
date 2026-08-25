@@ -284,6 +284,35 @@ downstream call sits at low CPU while its queue grows. Scaling on CPU adds pods 
 SLO has already been missed. RPS-per-pod is a leading indicator; p95 latency is the
 guardrail.
 
+### The chain that makes that work
+
+Scaling on request rate is only real if something publishes the rate. The path
+from a served request to an autoscaler decision is four links, and it fails
+silently if any one is missing — the HPA logs "unable to fetch metrics", falls
+back to its CPU guardrail, and nothing else says a word:
+
+1. **Every service exports `/metrics`.** Go services via `pkg/metrics`, the
+   gateway via `prom-client`. Names and labels are identical across languages so
+   one query covers the fleet.
+2. **The label is the route *pattern*.** `/v1/videos/{videoID}`, never
+   `/v1/videos/9a2b-…`. The concrete path would mint a time series per video and
+   take Prometheus down — so the Go middleware resolves the pattern through
+   `ServeMux.Handler(r)`, and the gateway reads it in an interceptor, which is
+   the only place Nest has finished routing. An unmatched request is labelled
+   `unmatched`, because its path is attacker-controlled.
+3. **`PodMonitoring` scrapes it** every 15 s, matching the HPA's own sync
+   period. It selects on a pod label, so that label has to reach the pod
+   *template* — `includeSelectors: false` alone puts it only on the Deployment
+   and the scrape matches nothing.
+4. **A recording rule turns the counter into a rate.** Services export
+   `http_requests_total`, never a pre-computed rate: a rate cannot be
+   re-windowed and resets meaninglessly on restart. `http_requests_per_second`
+   is derived over a 2-minute window — eight samples, enough to survive a
+   missed scrape without smoothing away a real spike.
+
+All four live in [`infra/k8s/base/monitoring.yaml`](../infra/k8s/base/monitoring.yaml)
+and [`services/pkg/metrics`](../services/pkg/metrics).
+
 Cold start matters for the JVM services: `identity-service` and `video-service` use CRaC/AOT
 where available, a `minReplicas` floor of 3, and `terminationGracePeriodSeconds: 60` so a
 scale-down never drops an in-flight request.

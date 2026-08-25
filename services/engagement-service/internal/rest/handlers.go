@@ -27,7 +27,11 @@ func NewHandler(svc *service.Service, commentSvc *comments.Service) *Handler {
 	return &Handler{svc: svc, comments: commentSvc}
 }
 
-func (h *Handler) Routes() http.Handler {
+// Routes returns the concrete mux, not an http.Handler.
+//
+// The metrics middleware needs ServeMux.Handler(r) to resolve a route
+// pattern, and that is not reachable through the interface.
+func (h *Handler) Routes() *http.ServeMux {
 	mux := http.NewServeMux()
 
 	// Counters and reactions.

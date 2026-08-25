@@ -17,6 +17,7 @@ import { TokenBucket } from './common/rate-limit/token-bucket';
 import { HealthController } from './health/health.controller';
 import { UpstreamModule } from './upstream/upstream.module';
 import { AuthModule } from './modules/auth/auth.module';
+import { MetricsModule } from './common/metrics/metrics.module';
 import { VideosModule } from './modules/videos/videos.module';
 import { UploadsModule } from './modules/uploads/uploads.module';
 import { FeedModule } from './modules/feed/feed.module';
@@ -56,6 +57,7 @@ import { FeedModule } from './modules/feed/feed.module';
     }),
 
     TerminusModule,
+    MetricsModule,
     UpstreamModule,
     AuthModule,
     VideosModule,

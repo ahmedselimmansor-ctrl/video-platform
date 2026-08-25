@@ -6,8 +6,16 @@ namespace: shany
 resources:
   - namespace.yaml
   - api-gateway.yaml
-  - engagement-service.yaml
+  - identity-service.yaml
+  - video-service.yaml
+  - upload-service.yaml
   - transcode-service.yaml
+  - engagement-service.yaml
+  - feed-service.yaml
+  - recommendation-service.yaml
+  - search-service.yaml
+  - notification-service.yaml
+  - monitoring.yaml
 
 labels:
   - pairs:
@@ -15,6 +23,10 @@ labels:
     # Not applied to selectors: a label that is part of a Deployment's selector
     # is immutable, so adding one later makes the next apply fail outright.
     includeSelectors: false
+    # Applied to pod templates, though — PodMonitoring selects on pod labels,
+    # and without this it matches nothing, scrapes nothing, and the HPAs go on
+    # silently falling back to CPU with no error anywhere to explain why.
+    includeTemplates: true
 
 # The base carries placeholder values; each overlay patches in the real ones.
 # Keeping the base deployable-but-wrong rather than deployable-by-default means
@@ -26,6 +38,8 @@ configMapGenerator:
       - environment=dev
       - bigtable_instance=shany-dev
       - media_bucket_uri=gs://shany-media-dev
+      - uploads_bucket=shany-uploads-dev
+      - cdn_base_url=https://cdn.shany.app
       - token_issuer=https://api.shany.app
       - token_audience=shany-api
       - jwks_url=http://identity-service:8081/v1/auth/.well-known/jwks.json

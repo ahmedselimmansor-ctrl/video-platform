@@ -11,6 +11,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/shany-app/shany/services/pkg/log"
+	"github.com/shany-app/shany/services/pkg/metrics"
 	"github.com/shany-app/shany/services/pkg/problem"
 )
 
@@ -216,3 +217,52 @@ func (r *statusRecorder) Write(b []byte) (int, error) {
 // Unwrap lets http.ResponseController reach the underlying writer for
 // flushing and hijacking (used by the SSE and WebSocket paths).
 func (r *statusRecorder) Unwrap() http.ResponseWriter { return r.ResponseWriter }
+
+// Metrics records request count, latency and in-flight depth.
+//
+// It takes the mux rather than only the handler chain. Middleware runs *before*
+// routing, so r.Pattern is not populated yet — reading it there labels every
+// request with the outer catch-all and collapses the whole service onto one
+// series, which is safe but tells you nothing. ServeMux.Handler(r) performs the
+// match without executing it, which is what makes a real route label possible.
+//
+// The label is deliberately the pattern, never the concrete path: recording
+// "/v1/videos/9a2b-…" would mint a fresh time series per video and take
+// Prometheus down with it.
+func Metrics(registry *metrics.Registry, mux *http.ServeMux) Middleware {
+	return func(next http.Handler) http.Handler {
+		if registry == nil {
+			return next
+		}
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			// Probes and the scrape itself fire every few seconds and would
+			// dominate the request rate the autoscaler reads.
+			switch r.URL.Path {
+			case "/healthz", "/readyz", "/metrics":
+				next.ServeHTTP(w, r)
+				return
+			}
+
+			route := "unmatched"
+			if mux != nil {
+				if _, pattern := mux.Handler(r); pattern != "" {
+					// Strip the leading method, e.g. "GET /v1/videos/{videoID}".
+					if _, path, found := strings.Cut(pattern, " "); found {
+						route = path
+					} else {
+						route = pattern
+					}
+				}
+			}
+
+			start := time.Now()
+			registry.IncInFlight()
+			defer registry.DecInFlight()
+
+			rec := &statusRecorder{ResponseWriter: w, status: http.StatusOK}
+			next.ServeHTTP(rec, r)
+
+			registry.ObserveRequest(r.Method, route, rec.status, time.Since(start))
+		})
+	}
+}

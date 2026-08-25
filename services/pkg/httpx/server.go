@@ -12,6 +12,8 @@ import (
 	"net/http"
 	"sync/atomic"
 	"time"
+
+	"github.com/shany-app/shany/services/pkg/metrics"
 )
 
 // Server wraps http.Server with the health-state machine Kubernetes probes read.
@@ -36,6 +38,10 @@ type Options struct {
 	Handler         http.Handler
 	Logger          *slog.Logger
 	ReadinessChecks []ReadinessCheck
+	// Metrics, when set, is exposed at /metrics for Prometheus to scrape.
+	// The HPAs scale on what this publishes, so a service without it silently
+	// falls back to the CPU guardrail.
+	Metrics *metrics.Registry
 
 	ReadHeaderTimeout time.Duration
 	ReadTimeout       time.Duration
@@ -71,6 +77,9 @@ func NewServer(opts Options) *Server {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", s.handleLive)
 	mux.HandleFunc("GET /readyz", s.handleReady)
+	if opts.Metrics != nil {
+		mux.Handle("GET /metrics", opts.Metrics.Handler())
+	}
 	if opts.Handler != nil {
 		mux.Handle("/", opts.Handler)
 	}

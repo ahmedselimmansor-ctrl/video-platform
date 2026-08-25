@@ -414,6 +414,18 @@ jobs:
 
       - uses: docker/setup-buildx-action@v3
 
+      - uses: bufbuild/buf-setup-action@v1
+        with:
+          version: 1.47.2
+
+      # The stubs are generated, not committed, so a fresh checkout does not
+      # have them — and Docker's build context comes from the filesystem, not
+      # from git. Without this the Go images fail on a missing package that
+      # exists on every developer's machine.
+      - name: Generate stubs
+        run: buf generate
+        working-directory: proto
+
       - name: Build Go service images
         run: |
           set -euo pipefail

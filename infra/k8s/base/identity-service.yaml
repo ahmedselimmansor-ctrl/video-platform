@@ -1,0 +1,156 @@
+# identity-service. Login runs bcrypt at cost 12 (~250ms by design), so this
+# is genuinely CPU-bound rather than latency-bound — unlike the rest of the
+# fleet, its CPU signal is meaningful. The JVM's startup cost is why the replica
+# floor is 3 and the startup probe is generous.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: identity-service
+  namespace: shany
+  annotations:
+    iam.gke.io/gcp-service-account: shany-identity-service@PROJECT_ID.iam.gserviceaccount.com
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: identity-service
+  namespace: shany
+  labels: { app: identity-service, tier: backend }
+spec:
+  replicas: 3
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels: { app: identity-service }
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: { maxUnavailable: 0, maxSurge: 25% }
+  template:
+    metadata:
+      labels: { app: identity-service, tier: backend }
+    spec:
+      serviceAccountName: identity-service
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile: { type: RuntimeDefault }
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: topology.kubernetes.io/zone
+          whenUnsatisfiable: DoNotSchedule
+          labelSelector:
+            matchLabels: { app: identity-service }
+      containers:
+        - name: identity-service
+          image: us-central1-docker.pkg.dev/PROJECT_ID/shany/identity-service:latest
+          ports:
+            - { name: http, containerPort: 8081 }
+          env:
+            - { name: HTTP_PORT, value: "8081" }
+            - { name: LOG_FORMAT, value: json }
+            - name: ENV
+              valueFrom: { configMapKeyRef: { name: shany-config, key: environment } }
+            - name: DATABASE_URL
+              valueFrom: { secretKeyRef: { name: shany-db, key: identity_url } }
+            - name: REDIS_URL
+              valueFrom: { secretKeyRef: { name: shany-redis, key: url } }
+            - { name: SPRING_PROFILES_ACTIVE, value: prod }
+            # From Secret Manager via Workload Identity. No key file exists in
+            # the image or the repository.
+            - name: TOKEN_PRIVATE_KEY_PEM
+              valueFrom: { secretKeyRef: { name: shany-signing-key, key: private_pem } }
+            - name: TOKEN_PUBLIC_KEY_PEM
+              valueFrom: { secretKeyRef: { name: shany-signing-key, key: public_pem } }
+          resources:
+            requests: { cpu: 500m, memory: 768Mi }
+            limits: { memory: 1536Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: ["ALL"] }
+          livenessProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 10
+            failureThreshold: 3
+          readinessProbe:
+            httpGet: { path: /readyz, port: http }
+            periodSeconds: 5
+            failureThreshold: 2
+          startupProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 2
+            failureThreshold: 60
+          lifecycle:
+            preStop:
+              exec: { command: ["/bin/sh", "-c", "sleep 5"] }
+      terminationGracePeriodSeconds: 45
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: identity-service
+  namespace: shany
+spec:
+  type: ClusterIP
+  selector: { app: identity-service }
+  ports:
+    - { name: http, port: 8081, targetPort: http }
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: identity-service
+  namespace: shany
+spec:
+  scaleTargetRef: { apiVersion: apps/v1, kind: Deployment, name: identity-service }
+  minReplicas: 3
+  maxReplicas: 20
+  metrics:
+    - type: Pods
+      pods:
+        metric: { name: http_requests_per_second }
+        target: { type: AverageValue, averageValue: "100" }
+    - type: Resource
+      resource:
+        name: cpu
+        target: { type: Utilization, averageUtilization: 70 }
+  behavior:
+    scaleUp:
+      stabilizationWindowSeconds: 60
+      policies: [{ type: Percent, value: 100, periodSeconds: 60 }]
+    scaleDown:
+      stabilizationWindowSeconds: 300
+      policies: [{ type: Percent, value: 10, periodSeconds: 60 }]
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: identity-service
+  namespace: shany
+spec:
+  minAvailable: 66%
+  selector:
+    matchLabels: { app: identity-service }
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: identity-service
+  namespace: shany
+spec:
+  podSelector:
+    matchLabels: { app: identity-service }
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - podSelector: { matchLabels: { app: api-gateway } }
+      ports:
+        - { protocol: TCP, port: 8081 }
+    # Probes and the Prometheus scrape.
+    - ports: [{ protocol: TCP, port: 8081 }]
+  egress:
+    # Google APIs over Private Google Access.
+    - to: [{ ipBlock: { cidr: 199.36.153.8/30 } }]
+      ports: [{ protocol: TCP, port: 443 }]
+    - to: [{ ipBlock: { cidr: 10.0.0.0/8 } }]
+      ports: [{ protocol: TCP, port: 5432 }]
+    - to: [{ ipBlock: { cidr: 10.0.0.0/8 } }]
+      ports: [{ protocol: TCP, port: 6379 }]

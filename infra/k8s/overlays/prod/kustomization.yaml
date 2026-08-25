@@ -14,15 +14,30 @@ configMapGenerator:
       - project_id=shany-prod
       - bigtable_instance=shany-prod
       - media_bucket_uri=gs://shany-media-prod
+      - uploads_bucket=shany-uploads-prod
       - cors_origins=https://shany.app
 
 images:
   - name: us-central1-docker.pkg.dev/PROJECT_ID/shany/api-gateway
     newName: us-central1-docker.pkg.dev/shany-prod/shany/api-gateway
-  - name: us-central1-docker.pkg.dev/PROJECT_ID/shany/engagement-service
-    newName: us-central1-docker.pkg.dev/shany-prod/shany/engagement-service
+  - name: us-central1-docker.pkg.dev/PROJECT_ID/shany/identity-service
+    newName: us-central1-docker.pkg.dev/shany-prod/shany/identity-service
+  - name: us-central1-docker.pkg.dev/PROJECT_ID/shany/video-service
+    newName: us-central1-docker.pkg.dev/shany-prod/shany/video-service
+  - name: us-central1-docker.pkg.dev/PROJECT_ID/shany/upload-service
+    newName: us-central1-docker.pkg.dev/shany-prod/shany/upload-service
   - name: us-central1-docker.pkg.dev/PROJECT_ID/shany/transcode-service
     newName: us-central1-docker.pkg.dev/shany-prod/shany/transcode-service
+  - name: us-central1-docker.pkg.dev/PROJECT_ID/shany/engagement-service
+    newName: us-central1-docker.pkg.dev/shany-prod/shany/engagement-service
+  - name: us-central1-docker.pkg.dev/PROJECT_ID/shany/feed-service
+    newName: us-central1-docker.pkg.dev/shany-prod/shany/feed-service
+  - name: us-central1-docker.pkg.dev/PROJECT_ID/shany/recommendation-service
+    newName: us-central1-docker.pkg.dev/shany-prod/shany/recommendation-service
+  - name: us-central1-docker.pkg.dev/PROJECT_ID/shany/search-service
+    newName: us-central1-docker.pkg.dev/shany-prod/shany/search-service
+  - name: us-central1-docker.pkg.dev/PROJECT_ID/shany/notification-service
+    newName: us-central1-docker.pkg.dev/shany-prod/shany/notification-service
 
 patches:
   # Higher floors in production. minReplicas is not a cost lever here — it is

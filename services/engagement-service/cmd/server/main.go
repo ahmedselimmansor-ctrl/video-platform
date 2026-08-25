@@ -29,6 +29,7 @@ import (
 	"github.com/shany-app/shany/services/pkg/grpcx"
 	"github.com/shany-app/shany/services/pkg/httpx"
 	"github.com/shany-app/shany/services/pkg/log"
+	"github.com/shany-app/shany/services/pkg/metrics"
 )
 
 func main() {
@@ -75,12 +76,20 @@ func run() error {
 
 	// HTTP is the surface the API gateway calls; gRPC is for service-to-service.
 	// Both are adapters over the same service layer, so they cannot drift.
+	// Publishes /metrics. The HPA scales on the request rate this
+	// exports; without it the autoscaler falls back to its CPU
+	// guardrail, which is the lagging signal the design avoids.
+	registry := metrics.New(cfg.ServiceName)
+	routes := rest.NewHandler(svc, commentSvc).Routes()
+
 	httpServer := httpx.NewServer(httpx.Options{
-		Port:   cfg.HTTPPort,
-		Logger: logger,
+		Port:    cfg.HTTPPort,
+		Logger:  logger,
+		Metrics: registry,
 		Handler: httpx.Chain(
-			rest.NewHandler(svc, commentSvc).Routes(),
+			routes,
 			httpx.RequestID,
+			httpx.Metrics(registry, routes),
 			httpx.Recover,
 			httpx.SecurityHeaders,
 			httpx.Logger(logger),

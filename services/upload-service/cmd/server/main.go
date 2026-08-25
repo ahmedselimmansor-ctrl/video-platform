@@ -24,6 +24,7 @@ import (
 	"github.com/shany-app/shany/services/pkg/grpcx"
 	"github.com/shany-app/shany/services/pkg/httpx"
 	"github.com/shany-app/shany/services/pkg/log"
+	"github.com/shany-app/shany/services/pkg/metrics"
 	"github.com/shany-app/shany/services/upload-service/internal/repo"
 	"github.com/shany-app/shany/services/upload-service/internal/rest"
 	"github.com/shany-app/shany/services/upload-service/internal/rpc"
@@ -72,12 +73,20 @@ func run() error {
 	uploadv1.RegisterUploadServiceServer(grpcServer, rpc.NewServer(svc))
 
 	// HTTP: health, plus the same API for local development and tooling.
+	// Publishes /metrics. The HPA scales on the request rate this
+	// exports; without it the autoscaler falls back to its CPU
+	// guardrail, which is the lagging signal the design avoids.
+	registry := metrics.New(cfg.ServiceName)
+	routes := rest.NewHandler(svc).Routes()
+
 	httpServer := httpx.NewServer(httpx.Options{
-		Port:   cfg.HTTPPort,
-		Logger: logger,
+		Port:    cfg.HTTPPort,
+		Logger:  logger,
+		Metrics: registry,
 		Handler: httpx.Chain(
-			rest.NewHandler(svc).Routes(),
+			routes,
 			httpx.RequestID,
+			httpx.Metrics(registry, routes),
 			httpx.Recover,
 			httpx.SecurityHeaders,
 			httpx.Logger(logger),

@@ -1,0 +1,149 @@
+# feed-service. Fan-out is bursty rather than steady: one upload from a large channel is a spike of writes, so the scale-up window is short and scale-down is slow.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: feed-service
+  namespace: shany
+  annotations:
+    iam.gke.io/gcp-service-account: shany-feed-service@PROJECT_ID.iam.gserviceaccount.com
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: feed-service
+  namespace: shany
+  labels: { app: feed-service, tier: backend }
+spec:
+  replicas: 3
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels: { app: feed-service }
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: { maxUnavailable: 0, maxSurge: 25% }
+  template:
+    metadata:
+      labels: { app: feed-service, tier: backend }
+    spec:
+      serviceAccountName: feed-service
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile: { type: RuntimeDefault }
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: topology.kubernetes.io/zone
+          whenUnsatisfiable: DoNotSchedule
+          labelSelector:
+            matchLabels: { app: feed-service }
+      containers:
+        - name: feed-service
+          image: us-central1-docker.pkg.dev/PROJECT_ID/shany/feed-service:latest
+          ports:
+            - { name: http, containerPort: 8086 }
+            - { name: grpc, containerPort: 9086 }
+          env:
+            - { name: HTTP_PORT, value: "8086" }
+            - { name: GRPC_PORT, value: "9086" }
+            - { name: LOG_FORMAT, value: json }
+            - name: ENV
+              valueFrom: { configMapKeyRef: { name: shany-config, key: environment } }
+            - name: GCP_PROJECT_ID
+              valueFrom: { configMapKeyRef: { name: shany-config, key: project_id } }
+            - name: BIGTABLE_INSTANCE
+              valueFrom: { configMapKeyRef: { name: shany-config, key: bigtable_instance } }
+            # Above this many subscribers a channel switches to read-time
+            # fan-out. Tunable without a rebuild — see docs/02-data-model.md.
+            - { name: FEED_FANOUT_THRESHOLD, value: "100000" }
+          resources:
+            requests: { cpu: 250m, memory: 256Mi }
+            limits: { memory: 512Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: ["ALL"] }
+          livenessProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 10
+            failureThreshold: 3
+          readinessProbe:
+            httpGet: { path: /readyz, port: http }
+            periodSeconds: 5
+            failureThreshold: 2
+          startupProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 2
+            failureThreshold: 40
+          lifecycle:
+            preStop:
+              exec: { command: ["/bin/sh", "-c", "sleep 5"] }
+      terminationGracePeriodSeconds: 45
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: feed-service
+  namespace: shany
+spec:
+  type: ClusterIP
+  selector: { app: feed-service }
+  ports:
+    - { name: http, port: 8086, targetPort: http }
+    - { name: grpc, port: 9086, targetPort: grpc }
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: feed-service
+  namespace: shany
+spec:
+  scaleTargetRef: { apiVersion: apps/v1, kind: Deployment, name: feed-service }
+  minReplicas: 3
+  maxReplicas: 40
+  metrics:
+    - type: Pods
+      pods:
+        metric: { name: http_requests_per_second }
+        target: { type: AverageValue, averageValue: "200" }
+    - type: Resource
+      resource:
+        name: cpu
+        target: { type: Utilization, averageUtilization: 70 }
+  behavior:
+    scaleUp:
+      stabilizationWindowSeconds: 60
+      policies: [{ type: Percent, value: 100, periodSeconds: 60 }]
+    scaleDown:
+      stabilizationWindowSeconds: 300
+      policies: [{ type: Percent, value: 10, periodSeconds: 60 }]
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: feed-service
+  namespace: shany
+spec:
+  minAvailable: 66%
+  selector:
+    matchLabels: { app: feed-service }
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: feed-service
+  namespace: shany
+spec:
+  podSelector:
+    matchLabels: { app: feed-service }
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - podSelector: { matchLabels: { app: api-gateway } }
+      ports:
+        - { protocol: TCP, port: 8086 }
+        - { protocol: TCP, port: 9086 }
+    # Probes and the Prometheus scrape.
+    - ports: [{ protocol: TCP, port: 8086 }]
+  egress:
+    # Google APIs over Private Google Access.
+    - to: [{ ipBlock: { cidr: 199.36.153.8/30 } }]
+      ports: [{ protocol: TCP, port: 443 }]

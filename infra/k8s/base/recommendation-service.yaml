@@ -1,0 +1,147 @@
+# recommendation-service. Every caller treats this as optional — the feed
+# degrades to chronological when it is slow or absent — so it gets a low replica
+# floor and is deliberately not on the critical path.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: recommendation-service
+  namespace: shany
+  annotations:
+    iam.gke.io/gcp-service-account: shany-recommendation-service@PROJECT_ID.iam.gserviceaccount.com
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: recommendation-service
+  namespace: shany
+  labels: { app: recommendation-service, tier: backend }
+spec:
+  replicas: 2
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels: { app: recommendation-service }
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: { maxUnavailable: 0, maxSurge: 25% }
+  template:
+    metadata:
+      labels: { app: recommendation-service, tier: backend }
+    spec:
+      serviceAccountName: recommendation-service
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile: { type: RuntimeDefault }
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: topology.kubernetes.io/zone
+          whenUnsatisfiable: DoNotSchedule
+          labelSelector:
+            matchLabels: { app: recommendation-service }
+      containers:
+        - name: recommendation-service
+          image: us-central1-docker.pkg.dev/PROJECT_ID/shany/recommendation-service:latest
+          ports:
+            - { name: http, containerPort: 8087 }
+          env:
+            - { name: HTTP_PORT, value: "8087" }
+            - { name: LOG_FORMAT, value: json }
+            - name: ENV
+              valueFrom: { configMapKeyRef: { name: shany-config, key: environment } }
+            - name: FEED_SERVICE_URL
+              value: http://feed-service:8086
+            - name: ENGAGEMENT_SERVICE_URL
+              value: http://engagement-service:8085
+            - name: VIDEO_SERVICE_URL
+              value: http://video-service:8082
+          resources:
+            requests: { cpu: 250m, memory: 512Mi }
+            limits: { memory: 1Gi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: ["ALL"] }
+          livenessProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 10
+            failureThreshold: 3
+          readinessProbe:
+            httpGet: { path: /readyz, port: http }
+            periodSeconds: 5
+            failureThreshold: 2
+          startupProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 2
+            failureThreshold: 40
+          lifecycle:
+            preStop:
+              exec: { command: ["/bin/sh", "-c", "sleep 5"] }
+      terminationGracePeriodSeconds: 45
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: recommendation-service
+  namespace: shany
+spec:
+  type: ClusterIP
+  selector: { app: recommendation-service }
+  ports:
+    - { name: http, port: 8087, targetPort: http }
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: recommendation-service
+  namespace: shany
+spec:
+  scaleTargetRef: { apiVersion: apps/v1, kind: Deployment, name: recommendation-service }
+  minReplicas: 2
+  maxReplicas: 30
+  metrics:
+    - type: Pods
+      pods:
+        metric: { name: http_requests_per_second }
+        target: { type: AverageValue, averageValue: "150" }
+    - type: Resource
+      resource:
+        name: cpu
+        target: { type: Utilization, averageUtilization: 70 }
+  behavior:
+    scaleUp:
+      stabilizationWindowSeconds: 60
+      policies: [{ type: Percent, value: 100, periodSeconds: 60 }]
+    scaleDown:
+      stabilizationWindowSeconds: 300
+      policies: [{ type: Percent, value: 10, periodSeconds: 60 }]
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: recommendation-service
+  namespace: shany
+spec:
+  minAvailable: 66%
+  selector:
+    matchLabels: { app: recommendation-service }
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: recommendation-service
+  namespace: shany
+spec:
+  podSelector:
+    matchLabels: { app: recommendation-service }
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - podSelector: { matchLabels: { app: api-gateway } }
+        - podSelector: { matchLabels: { app: feed-service } }
+      ports:
+        - { protocol: TCP, port: 8087 }
+    # Probes and the Prometheus scrape.
+    - ports: [{ protocol: TCP, port: 8087 }]
+  egress:
+    # Google APIs over Private Google Access.
+    - to: [{ ipBlock: { cidr: 199.36.153.8/30 } }]
+      ports: [{ protocol: TCP, port: 443 }]

@@ -1,0 +1,163 @@
+# upload-service. Video bytes never pass through this process — it mints a
+# signed resumable URI and the client PUTs straight to GCS — so it is sized for
+# request rate, not bandwidth.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: upload-service
+  namespace: shany
+  annotations:
+    iam.gke.io/gcp-service-account: shany-upload-service@PROJECT_ID.iam.gserviceaccount.com
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: upload-service
+  namespace: shany
+  labels:
+    app: upload-service
+    tier: backend
+spec:
+  replicas: 3
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels:
+      app: upload-service
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 25%
+  template:
+    metadata:
+      labels:
+        app: upload-service
+        tier: backend
+    spec:
+      serviceAccountName: upload-service
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        fsGroup: 65532
+        seccompProfile: { type: RuntimeDefault }
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: topology.kubernetes.io/zone
+          whenUnsatisfiable: DoNotSchedule
+          labelSelector:
+            matchLabels: { app: upload-service }
+      containers:
+        - name: upload-service
+          image: us-central1-docker.pkg.dev/PROJECT_ID/shany/upload-service:latest
+          ports:
+            - { name: http, containerPort: 8083 }
+            - { name: grpc, containerPort: 9083 }
+          env:
+            - { name: HTTP_PORT, value: "8083" }
+            - { name: GRPC_PORT, value: "9083" }
+            - { name: LOG_FORMAT, value: json }
+            - name: ENV
+              valueFrom: { configMapKeyRef: { name: shany-config, key: environment } }
+            - name: GCP_PROJECT_ID
+              valueFrom: { configMapKeyRef: { name: shany-config, key: project_id } }
+            - name: UPLOAD_BUCKET
+              valueFrom: { configMapKeyRef: { name: shany-config, key: uploads_bucket } }
+            - name: DATABASE_URL
+              valueFrom: { secretKeyRef: { name: shany-db, key: upload_url } }
+          resources:
+            requests: { cpu: 250m, memory: 128Mi }
+            limits: { memory: 256Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: ["ALL"] }
+          livenessProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 10
+            failureThreshold: 3
+          readinessProbe:
+            httpGet: { path: /readyz, port: http }
+            periodSeconds: 5
+            failureThreshold: 2
+          startupProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 2
+            failureThreshold: 30
+          lifecycle:
+            preStop:
+              exec: { command: ["/bin/sh", "-c", "sleep 5"] }
+      terminationGracePeriodSeconds: 45
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: upload-service
+  namespace: shany
+spec:
+  type: ClusterIP
+  selector: { app: upload-service }
+  ports:
+    - { name: http, port: 8083, targetPort: http }
+    - { name: grpc, port: 9083, targetPort: grpc }
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: upload-service
+  namespace: shany
+spec:
+  scaleTargetRef: { apiVersion: apps/v1, kind: Deployment, name: upload-service }
+  minReplicas: 3
+  maxReplicas: 40
+  metrics:
+    - type: Pods
+      pods:
+        metric: { name: http_requests_per_second }
+        target: { type: AverageValue, averageValue: "200" }
+    - type: Resource
+      resource:
+        name: cpu
+        target: { type: Utilization, averageUtilization: 70 }
+  behavior:
+    scaleUp:
+      stabilizationWindowSeconds: 60
+      policies: [{ type: Percent, value: 100, periodSeconds: 60 }]
+    scaleDown:
+      stabilizationWindowSeconds: 300
+      policies: [{ type: Percent, value: 10, periodSeconds: 60 }]
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: upload-service
+  namespace: shany
+spec:
+  minAvailable: 66%
+  selector:
+    matchLabels: { app: upload-service }
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: upload-service
+  namespace: shany
+spec:
+  podSelector:
+    matchLabels: { app: upload-service }
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - podSelector: { matchLabels: { app: api-gateway } }
+      ports:
+        - { protocol: TCP, port: 8083 }
+        - { protocol: TCP, port: 9083 }
+    # Probes and the Prometheus scrape.
+    - ports:
+        - { protocol: TCP, port: 8083 }
+  egress:
+    # Google APIs (GCS) over Private Google Access.
+    - to: [{ ipBlock: { cidr: 199.36.153.8/30 } }]
+      ports: [{ protocol: TCP, port: 443 }]
+    # Cloud SQL.
+    - to: [{ ipBlock: { cidr: 10.0.0.0/8 } }]
+      ports: [{ protocol: TCP, port: 5432 }]

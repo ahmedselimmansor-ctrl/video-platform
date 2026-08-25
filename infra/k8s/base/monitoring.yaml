@@ -1,0 +1,55 @@
+# Managed Prometheus scrape config and the recording rule the HPAs read.
+#
+# Without these the autoscalers reference a metric nobody publishes: they log
+# "unable to fetch metrics", quietly fall back to the CPU guardrail, and the
+# whole "scale on request rate, not CPU" argument in
+# docs/01-system-design.md#scaling stops being true in practice.
+
+apiVersion: monitoring.googleapis.com/v1
+kind: PodMonitoring
+metadata:
+  name: shany-services
+  namespace: shany
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/part-of: shany
+
+  endpoints:
+    - port: http
+      path: /metrics
+      # 15s is a deliberate floor. The HPA's own sync period is 15s, so
+      # scraping slower than that means the autoscaler repeatedly acts on a
+      # sample it has already seen and reacts a cycle late to every change.
+      interval: 15s
+      timeout: 10s
+
+  targetLabels:
+    metadata:
+      - pod
+      - container
+---
+# Recording rule: the HPA needs a rate, and a counter is what the service
+# exports.
+#
+# Exporting a pre-computed rate from the application instead would be the wrong
+# shape — it cannot be re-windowed, and it resets meaninglessly on restart.
+# Prometheus derives rates from counters; this materialises the one the
+# autoscaler asks for.
+apiVersion: monitoring.googleapis.com/v1
+kind: Rules
+metadata:
+  name: shany-autoscaling
+  namespace: shany
+spec:
+  groups:
+    - name: shany-autoscaling
+      # Matches the scrape interval: evaluating faster only recomputes the same
+      # samples.
+      interval: 15s
+      rules:
+        - record: http_requests_per_second
+          # A 2-minute window over a 15s scrape is 8 samples — enough to ride
+          # out one missed scrape without smoothing away a genuine spike. The
+          # 1m default is only 4 samples and goes ragged when a pod restarts.
+          expr: sum by (service, pod) (rate(http_requests_total[2m]))

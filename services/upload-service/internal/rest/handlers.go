@@ -22,7 +22,11 @@ type Handler struct {
 
 func NewHandler(svc *service.Service) *Handler { return &Handler{svc: svc} }
 
-func (h *Handler) Routes() http.Handler {
+// Routes returns the concrete mux, not an http.Handler.
+//
+// The metrics middleware needs ServeMux.Handler(r) to resolve a route
+// pattern, and that is not reachable through the interface.
+func (h *Handler) Routes() *http.ServeMux {
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /v1/uploads", h.create)
 	mux.HandleFunc("GET /v1/uploads/{sessionID}", h.get)

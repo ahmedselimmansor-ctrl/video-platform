@@ -25,6 +25,7 @@ import (
 	"github.com/shany-app/shany/services/pkg/config"
 	"github.com/shany-app/shany/services/pkg/httpx"
 	"github.com/shany-app/shany/services/pkg/log"
+	"github.com/shany-app/shany/services/pkg/metrics"
 	"github.com/shany-app/shany/services/transcode-service/internal/adapters"
 	"github.com/shany-app/shany/services/transcode-service/internal/pipeline"
 )
@@ -82,9 +83,17 @@ func run() error {
 		pipeline.Options{OutputRoot: config.String("MEDIA_BUCKET_URI", "gs://shany-media")},
 	)
 
+	// No request metrics — this service serves no routes; it pulls its own
+	// work and scales on Pub/Sub backlog. The Go runtime and process series
+	// still matter though: for a consumer, "is it GC-thrashing or out of file
+	// descriptors" is the first question during an incident. It also stops
+	// PodMonitoring scraping a 404 on every interval.
+	registry := metrics.New(cfg.ServiceName)
+
 	httpServer := httpx.NewServer(httpx.Options{
-		Port:   cfg.HTTPPort,
-		Logger: logger,
+		Port:    cfg.HTTPPort,
+		Logger:  logger,
+		Metrics: registry,
 		ReadinessChecks: []httpx.ReadinessCheck{{
 			Name:  "postgres",
 			Check: func(ctx context.Context) error { return pool.Ping(ctx) },
