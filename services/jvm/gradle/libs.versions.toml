@@ -12,7 +12,6 @@ testcontainers = "1.20.6"
 # Pinning them individually is how you end up with two gRPC versions on the
 # classpath and a NoSuchMethodError at runtime rather than at build time.
 gcpLibraries = "26.50.0"
-kotlin = "2.1.20"
 
 [libraries]
 # Spring Boot starters (versions come from the BOM)

@@ -7,12 +7,12 @@ from app.main import _to_tsquery
 
 def test_single_term_is_prefix_matched() -> None:
     # Prefix matching is what makes results update as the user types.
-    assert _to_tsquery("kotlin") == "kotlin:*"
+    assert _to_tsquery("video") == "video:*"
 
 
 def test_multiple_terms_are_anded() -> None:
     # A search for two words should return videos containing both, not either.
-    assert _to_tsquery("kotlin coroutines") == "kotlin & coroutines:*"
+    assert _to_tsquery("video codec") == "video & codec:*"
 
 
 @pytest.mark.parametrize(
@@ -51,4 +51,4 @@ def test_unicode_terms_survive() -> None:
 
 
 def test_extra_whitespace_is_collapsed() -> None:
-    assert _to_tsquery("  kotlin    coroutines  ") == "kotlin & coroutines:*"
+    assert _to_tsquery("  video    codec  ") == "video & codec:*"

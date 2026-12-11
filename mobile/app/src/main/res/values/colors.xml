@@ -1,7 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <!-- Launcher icon background. The in-app palette comes from Material You
-         at runtime, so these are the only fixed brand colours. -->
-    <color name="ic_launcher_background">#0F0F0F</color>
-    <color name="brand">#E02D3C</color>
-</resources>

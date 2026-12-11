@@ -50,7 +50,7 @@ From the creator pressing "upload" to a viewer seeing the first frame.
 
 ### Why resumable, direct-to-GCS
 
-A 4 GB upload over a mobile connection will be interrupted. A proxied upload through our
+A 4 GB upload over an unreliable connection will be interrupted. A proxied upload through our
 pods would mean: our pods hold the bytes, our HPA scales on upload bandwidth, and an
 interruption restarts from zero. Instead:
 
@@ -236,8 +236,6 @@ falling back to native HLS on Safari. Startup strategy:
 2. Fetch 3 segments, measure real throughput, then let ABR take over.
 3. Buffer target 30 s forward, 10 s back.
 4. On two stalls within 30 s, drop one rendition and pin for 60 s — oscillating between renditions looks worse than sitting one step low.
-
-Android uses Media3/ExoPlayer with the equivalent `AdaptiveTrackSelection` configuration.
 
 ### Metrics that matter
 

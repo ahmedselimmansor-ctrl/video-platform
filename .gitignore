@@ -9,7 +9,7 @@ bin/
 # The wrapper jar must be committed — it is how a fresh clone builds without a
 # preinstalled Gradle. The pattern needs the ** prefix: a negation containing a
 # slash is anchored to this file's directory, so a root-anchored
-# "gradle/wrapper/..." would not rescue services/jvm/ or mobile/.
+# "gradle/wrapper/..." would not rescue services/jvm/.
 !**/gradle/wrapper/gradle-wrapper.jar
 
 # Dependencies
@@ -25,13 +25,6 @@ vendor/
 .next/
 .turbo/
 next-env.d.ts
-
-# Android
-.gradle/
-local.properties
-*.apk
-*.aab
-captures/
 
 # Terraform
 .terraform/
@@ -75,7 +68,6 @@ deploy/data/
 # fresh clone builds without a preinstalled Gradle); everything else is not.
 .gradle-home/
 services/jvm/.gradle/
-mobile/.gradle/
 
 # Compiled Go binaries. `go build ./...` drops one next to its main package,
 # named after the directory, with no extension to match on — so they are

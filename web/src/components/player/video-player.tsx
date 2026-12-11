@@ -110,7 +110,7 @@ export function VideoPlayer({
     const hls = new Hls({
       startLevel: -1,
       // Forward buffer target. Deep enough to ride out a bad thirty seconds of
-      // connectivity, shallow enough not to waste a mobile data allowance on
+      // connectivity, shallow enough not to waste a cellular data allowance on
       // video the viewer may never reach.
       maxBufferLength: 30,
       maxMaxBufferLength: 60,
@@ -250,7 +250,7 @@ export function VideoPlayer({
     }, PROGRESS_INTERVAL_MS);
 
     // Flush on unload so the last partial interval is not lost. visibilitychange
-    // rather than beforeunload: mobile browsers frequently never fire the latter.
+    // rather than beforeunload: phone browsers frequently never fire the latter.
     const flush = () => {
       if (document.visibilityState === 'hidden') {
         emitBeacon();

@@ -1,6 +1,6 @@
 # API contracts
 
-Two surfaces: **REST/JSON** for clients (browser, Android, third parties) and **gRPC/Protobuf**
+Two surfaces: **REST/JSON** for clients (browser and third parties) and **gRPC/Protobuf**
 for service-to-service. The gateway is the only place they meet.
 
 ## What is actually wired today
@@ -215,8 +215,7 @@ doing work whose result will be discarded.
 `make proto` regenerates all of the above. Generated code is gitignored and produced at
 build time, so a stale checked-in stub can never disagree with the contract.
 
-The HTTP clients are **not** generated. `web/src/lib/api/queries.ts` and
-`mobile/app/src/main/java/app/videoplatform/data/api/VideoPlatformApi.kt` are written by hand against the OpenAPI document the
-gateway publishes at `/docs`. Generating them from that document is the obvious next step
-and is not done — so today a gateway change that breaks a client is caught by review and
-by the smoke test, not by a failing build.
+The HTTP client is **not** generated. `web/src/lib/api/queries.ts` is written by hand
+against the OpenAPI document the gateway publishes at `/docs`. Generating it from that
+document is the obvious next step and is not done — so today a gateway change that breaks
+a client is caught by review and by the smoke test, not by a failing build.

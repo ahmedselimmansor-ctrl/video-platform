@@ -28,5 +28,5 @@ plugins:
     out: ../services/api-gateway/src/gen
     opt: target=ts
 
-# Java/Kotlin stubs are produced by the Gradle protobuf plugin from this same
+# Java stubs are produced by the Gradle protobuf plugin from this same
 # directory (see services/jvm/build.gradle.kts) so the JVM build stays hermetic.

@@ -21,7 +21,7 @@ DOCS = sorted(Path("docs").glob("*.md")) + [Path("README.md")]
 
 # Repo-relative paths that appear in prose and commands.
 PATH_RE = re.compile(
-    r"(?:\./)?((?:tools|infra|services|proto|web|mobile|deploy|pipelines)/[A-Za-z0-9._/-]+)"
+    r"(?:\./)?((?:tools|infra|services|proto|web|deploy|pipelines)/[A-Za-z0-9._/-]+)"
 )
 LINK_RE = re.compile(r"\[([^\]]+)\]\(([^)]+)\)")
 

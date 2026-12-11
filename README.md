@@ -28,8 +28,7 @@ serve the gRPC contracts in [`proto/`](proto); `transcode-service` is a Pub/Sub
 consumer and serves neither. See
 [API contracts § what is actually wired](docs/04-api-contracts.md#what-is-actually-wired-today).
 
-Clients: [`web/`](web) (Next.js 15, Tailwind, shadcn/ui, Zustand + TanStack Query) and
-[`mobile/`](mobile) (Kotlin, Jetpack Compose, Media3/ExoPlayer).
+Client: [`web/`](web) (Next.js 15, Tailwind, shadcn/ui, Zustand + TanStack Query).
 
 ## Repository layout
 
@@ -38,7 +37,6 @@ docs/          Architecture, system-design rationale, runbooks
 proto/         Protobuf contracts (buf) — the source of truth for gRPC APIs
 services/      One directory per microservice
 web/           Next.js frontend
-mobile/        Android app (Kotlin)
 infra/
   terraform/   GCP: GKE Autopilot, Spanner, Bigtable, BigQuery, GCS, Media CDN, LB
   k8s/         Kustomize bases + overlays, HPA, PDB, NetworkPolicy
@@ -132,7 +130,6 @@ twice.
 | NestJS | `tsc`, ESLint (type-aware), Jest against a real Redis |
 | FastAPI | pytest |
 | Web | `tsc`, Vitest, `next build` |
-| Android | `assembleDebug` against the Android SDK |
 | Terraform | `fmt -check` and `validate` |
 | Kubernetes | `kubectl kustomize` per overlay |
 | Protobuf | `buf lint` and `buf breaking` against `main` |

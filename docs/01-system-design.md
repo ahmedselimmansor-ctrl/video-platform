@@ -403,8 +403,8 @@ Evolution rules, enforced by `buf`:
 - Enums always have an `_UNSPECIFIED = 0` member.
 - Breaking changes ship as a new package version (`videoplatform.video.v2`), running side by side until callers migrate.
 
-The **external** API stays REST/JSON (plus WebSocket) — browsers, mobile clients, and
-third-party integrators should not need gRPC-Web tooling to call us. The gateway is the
+The **external** API stays REST/JSON (plus WebSocket) — browsers and third-party
+integrators should not need gRPC-Web tooling to call us. The gateway is the
 translation boundary.
 
 ---

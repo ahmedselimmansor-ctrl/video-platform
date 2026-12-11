@@ -45,7 +45,7 @@ export function SiteHeader() {
             onChange={(event) => setQuery(event.target.value)}
             placeholder="Search"
             // enterKeyHint changes the on-screen keyboard's return key to
-            // "search" on mobile, which is most of the traffic.
+            // "search" on touch keyboards, which is most of the traffic.
             enterKeyHint="search"
             className="w-full max-w-xl rounded-full border border-border bg-muted px-4 py-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring"
           />
