@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/shany-app/shany/services/feed-service/internal/fanout"
-	"github.com/shany-app/shany/services/feed-service/internal/store"
+	"github.com/ahmedselimmansor-ctrl/video-platform/services/feed-service/internal/fanout"
+	"github.com/ahmedselimmansor-ctrl/video-platform/services/feed-service/internal/store"
 )
 
 var base = time.Date(2026, 8, 24, 12, 0, 0, 0, time.UTC)

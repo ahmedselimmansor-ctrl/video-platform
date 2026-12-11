@@ -4,13 +4,13 @@ variable "environment" { type = string }
 variable "labels" { type = map(string) }
 
 resource "google_bigtable_instance" "main" {
-  name    = "shany-${var.environment}"
+  name    = "video-platform-${var.environment}"
   project = var.project_id
 
   # Primary cluster. Counter writes are routed here exclusively — see the
   # app profile below for why.
   cluster {
-    cluster_id   = "shany-${var.environment}-c1"
+    cluster_id   = "video-platform-${var.environment}-c1"
     zone         = "${var.region}-b"
     storage_type = "SSD"
 
@@ -25,7 +25,7 @@ resource "google_bigtable_instance" "main" {
   dynamic "cluster" {
     for_each = var.environment == "prod" ? [1] : []
     content {
-      cluster_id   = "shany-${var.environment}-c2"
+      cluster_id   = "video-platform-${var.environment}-c2"
       zone         = "us-east1-c"
       storage_type = "SSD"
 
@@ -71,7 +71,7 @@ resource "google_bigtable_app_profile" "counters" {
   project        = var.project_id
 
   single_cluster_routing {
-    cluster_id                 = "shany-${var.environment}-c1"
+    cluster_id                 = "video-platform-${var.environment}-c1"
     allow_transactional_writes = true
   }
 

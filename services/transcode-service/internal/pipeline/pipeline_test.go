@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/shany-app/shany/services/transcode-service/internal/ladder"
+	"github.com/ahmedselimmansor-ctrl/video-platform/services/transcode-service/internal/ladder"
 )
 
 // ---- fakes ----
@@ -137,7 +137,7 @@ func newHandler(t *testing.T) (*Handler, *fakeTranscoder, *fakeStore, *fakePubli
 	vf := &fakeVerifier{}
 	pb := newFakePublisher()
 	h := NewHandler(tr, pr, st, vf, pb, Options{
-		OutputRoot: "gs://shany-media",
+		OutputRoot: "gs://video-platform-media",
 		Now:        func() time.Time { return time.Date(2026, 8, 24, 12, 0, 0, 0, time.UTC) },
 	})
 	return h, tr, st, pb, vf, pr
@@ -145,13 +145,13 @@ func newHandler(t *testing.T) (*Handler, *fakeTranscoder, *fakeStore, *fakePubli
 
 func uploadedEvent() UploadedEvent {
 	return UploadedEvent{
-		Bucket:     "shany-uploads",
+		Bucket:     "video-platform-uploads",
 		ObjectName: "staging/user-1/video-1.mp4",
 		SizeBytes:  104857600,
 		Metadata: map[string]string{
-			"shany-session-id": "sess-1",
-			"shany-video-id":   "video-1",
-			"shany-user-id":    "user-1",
+			"video-platform-session-id": "sess-1",
+			"video-platform-video-id":   "video-1",
+			"video-platform-user-id":    "user-1",
 		},
 	}
 }

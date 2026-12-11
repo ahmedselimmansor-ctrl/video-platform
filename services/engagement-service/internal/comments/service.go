@@ -9,7 +9,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/shany-app/shany/services/pkg/log"
+	"github.com/ahmedselimmansor-ctrl/video-platform/services/pkg/log"
 )
 
 // CounterSink lets a comment count feed the same counter store as views and

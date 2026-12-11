@@ -13,7 +13,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/shany-app/shany/services/pkg/metrics"
+	"github.com/ahmedselimmansor-ctrl/video-platform/services/pkg/metrics"
 )
 
 // Server wraps http.Server with the health-state machine Kubernetes probes read.

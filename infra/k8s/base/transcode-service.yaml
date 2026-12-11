@@ -10,15 +10,15 @@ apiVersion: v1
 kind: ServiceAccount
 metadata:
   name: transcode-service
-  namespace: shany
+  namespace: video-platform
   annotations:
-    iam.gke.io/gcp-service-account: shany-transcode-service@PROJECT_ID.iam.gserviceaccount.com
+    iam.gke.io/gcp-service-account: video-platform-transcode@PROJECT_ID.iam.gserviceaccount.com
 ---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: transcode-service
-  namespace: shany
+  namespace: video-platform
   labels:
     app: transcode-service
 spec:
@@ -55,7 +55,7 @@ spec:
 
       containers:
         - name: transcode-service
-          image: us-central1-docker.pkg.dev/PROJECT_ID/shany/transcode-service:latest
+          image: us-central1-docker.pkg.dev/PROJECT_ID/video-platform/transcode-service:latest
 
           ports:
             - name: http
@@ -68,13 +68,13 @@ spec:
               value: json
             - name: GCP_PROJECT_ID
               valueFrom:
-                configMapKeyRef: { name: shany-config, key: project_id }
+                configMapKeyRef: { name: video-platform-config, key: project_id }
             - name: MEDIA_BUCKET_URI
               valueFrom:
-                configMapKeyRef: { name: shany-config, key: media_bucket_uri }
+                configMapKeyRef: { name: video-platform-config, key: media_bucket_uri }
             - name: DATABASE_URL
               valueFrom:
-                secretKeyRef: { name: shany-db, key: transcode_url }
+                secretKeyRef: { name: video-platform-db, key: transcode_url }
 
             # Named on every job's pubsubDestination, which is the only way this
             # service learns a job finished. The Transcoder API has no polling
@@ -141,7 +141,7 @@ apiVersion: autoscaling/v2
 kind: HorizontalPodAutoscaler
 metadata:
   name: transcode-service
-  namespace: shany
+  namespace: video-platform
 spec:
   scaleTargetRef:
     apiVersion: apps/v1
@@ -186,7 +186,7 @@ apiVersion: policy/v1
 kind: PodDisruptionBudget
 metadata:
   name: transcode-service
-  namespace: shany
+  namespace: video-platform
 spec:
   # One pod at a time. A consumer's availability requirement is much softer
   # than the watch path's — the backlog is the buffer.
@@ -199,7 +199,7 @@ apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
   name: transcode-service
-  namespace: shany
+  namespace: video-platform
 spec:
   podSelector:
     matchLabels:

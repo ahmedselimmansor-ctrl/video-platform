@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/shany-app/shany/services/feed-service/internal/fanout"
+	"github.com/ahmedselimmansor-ctrl/video-platform/services/feed-service/internal/fanout"
 )
 
 type fakeFanner struct {

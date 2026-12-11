@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/shany-app/shany/services/engagement-service/internal/domain"
-	"github.com/shany-app/shany/services/engagement-service/internal/store"
+	"github.com/ahmedselimmansor-ctrl/video-platform/services/engagement-service/internal/domain"
+	"github.com/ahmedselimmansor-ctrl/video-platform/services/engagement-service/internal/store"
 )
 
 func newService() (*Service, *store.Memory) {

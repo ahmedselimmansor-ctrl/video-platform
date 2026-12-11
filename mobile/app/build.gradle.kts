@@ -7,11 +7,11 @@ plugins {
 }
 
 android {
-    namespace = "app.shany"
+    namespace = "app.videoplatform"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "app.shany"
+        applicationId = "app.videoplatform"
         // 26 covers ~95% of active devices and unlocks Java 8 APIs and modern
         // notification behaviour without a desugaring workaround.
         minSdk = 26
@@ -33,8 +33,8 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            buildConfigField("String", "API_BASE_URL", "\"https://api.shany.app/\"")
-            buildConfigField("String", "CDN_BASE_URL", "\"https://cdn.shany.app/\"")
+            buildConfigField("String", "API_BASE_URL", "\"https://api.video-platform.app/\"")
+            buildConfigField("String", "CDN_BASE_URL", "\"https://cdn.video-platform.app/\"")
         }
     }
 

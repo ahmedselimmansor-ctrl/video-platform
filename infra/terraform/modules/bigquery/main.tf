@@ -18,10 +18,10 @@ variable "dataflow_service_account" {
  */
 resource "google_bigquery_dataset" "analytics" {
   project    = var.project_id
-  dataset_id = "shany_analytics_${var.environment}"
+  dataset_id = "video_platform_analytics_${var.environment}"
   location   = var.region
 
-  friendly_name = "Shany analytics (${var.environment})"
+  friendly_name = "Video Platform analytics (${var.environment})"
   description   = "Watch events, engagement rollups, and creator reporting."
 
   # Raw event tables set their own partition expiration; this is the backstop
@@ -194,8 +194,8 @@ resource "google_storage_bucket" "dataflow" {
 # the pipeline write access to everything in the project.
 resource "google_service_account" "dataflow" {
   project      = var.project_id
-  account_id   = "shany-dataflow-${var.environment}"
-  display_name = "Shany Dataflow (${var.environment})"
+  account_id   = "video-platform-dataflow-${var.environment}"
+  display_name = "Video Platform Dataflow (${var.environment})"
 }
 
 resource "google_project_iam_member" "dataflow_worker" {

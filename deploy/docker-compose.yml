@@ -8,25 +8,25 @@
 #   make infra-up     start everything here
 #   make dev          run the services against it
 
-name: shany
+name: video-platform
 
 services:
   postgres:
     image: postgres:17-alpine
     environment:
-      POSTGRES_USER: shany
-      POSTGRES_PASSWORD: shany
+      POSTGRES_USER: video_platform
+      POSTGRES_PASSWORD: video_platform
       # Separate databases per service, matching the "nobody reads another
       # service's tables" rule. Same instance locally; separate instances in
       # production.
-      POSTGRES_MULTIPLE_DATABASES: shany_identity,shany_video,shany_upload,shany_transcode,shany_engagement,shany_social
+      POSTGRES_MULTIPLE_DATABASES: video_platform_identity,video_platform_video,video_platform_upload,video_platform_transcode,video_platform_engagement,video_platform_social
     ports:
       - "5432:5432"
     volumes:
       - postgres-data:/var/lib/postgresql/data
       - ./init/postgres-multiple-databases.sh:/docker-entrypoint-initdb.d/00-databases.sh:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U shany"]
+      test: ["CMD-SHELL", "pg_isready -U video_platform"]
       interval: 5s
       timeout: 3s
       retries: 10
@@ -78,7 +78,7 @@ services:
     command: >
       gcloud beta emulators pubsub start
       --host-port=0.0.0.0:8085
-      --project=shany-local
+      --project=video-platform-local
     ports:
       # Overridable: 8087 is a common default and collides readily. Nothing
       # inside the compose network uses the host port — services reach the
@@ -116,8 +116,8 @@ services:
       - -c
       - |
         sleep 3
-        for bucket in shany-uploads-dev shany-media-dev; do
-          curl -s -X POST "http://gcs:4443/storage/v1/b?project=shany-local" \
+        for bucket in video-platform-uploads-dev video-platform-media-dev; do
+          curl -s -X POST "http://gcs:4443/storage/v1/b?project=video-platform-local" \
             -H 'Content-Type: application/json' \
             -d "{\"name\":\"$$bucket\"}" || true
         done
@@ -132,7 +132,7 @@ services:
       - pubsub
     environment:
       PUBSUB_EMULATOR_HOST: pubsub:8085
-      PUBSUB_PROJECT_ID: shany-local
+      PUBSUB_PROJECT_ID: video-platform-local
     entrypoint:
       - sh
       - -c

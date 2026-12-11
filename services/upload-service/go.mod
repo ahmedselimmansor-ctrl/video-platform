@@ -1,4 +1,4 @@
-module github.com/shany-app/shany/services/upload-service
+module github.com/ahmedselimmansor-ctrl/video-platform/services/upload-service
 
 go 1.25.0
 

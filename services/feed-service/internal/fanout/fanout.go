@@ -17,7 +17,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/shany-app/shany/services/pkg/log"
+	"github.com/ahmedselimmansor-ctrl/video-platform/services/pkg/log"
 )
 
 // DefaultThreshold is the subscriber count above which a channel switches to

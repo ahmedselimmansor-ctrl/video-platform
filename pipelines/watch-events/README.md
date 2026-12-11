@@ -38,8 +38,8 @@ The job uses `CREATE_NEVER` — letting Beam create the table would silently
 produce an unpartitioned one where every dashboard query scans all history.
 
 ```bash
-PROJECT_ID=shany-prod ./launch.sh              # first launch
-PROJECT_ID=shany-prod UPDATE=true ./launch.sh  # after a code change
+PROJECT_ID=video-platform-prod ./launch.sh              # first launch
+PROJECT_ID=video-platform-prod UPDATE=true ./launch.sh  # after a code change
 ```
 
 `UPDATE=true` migrates the running job's state into the new graph rather than

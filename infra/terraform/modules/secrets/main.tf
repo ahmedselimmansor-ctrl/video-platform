@@ -23,7 +23,7 @@ variable "accessors" {
 
 /**
  * Secret Manager is the source of truth; the Kubernetes Secrets the manifests
- * reference (shany-db, shany-redis, shany-signing-key, shany-cdn) are synced
+ * reference (video-platform-db, video-platform-redis, video-platform-signing-key, video-platform-cdn) are synced
  * from here. See `make secrets-sync`.
  *
  * There are two kinds of secret in this module, and the difference matters:
@@ -40,17 +40,17 @@ variable "accessors" {
  */
 locals {
   derived = merge(
-    { for svc, url in var.database_urls : "shany-db-${svc}-url" => url },
+    { for svc, url in var.database_urls : "video-platform-db-${svc}-url" => url },
     {
-      "shany-db-video-readonly-url" = var.video_readonly_url
-      "shany-redis-url"             = var.redis_url
+      "video-platform-db-video-readonly-url" = var.video_readonly_url
+      "video-platform-redis-url"             = var.redis_url
     },
   )
 
   external = {
-    "shany-signing-key-private-pem" = "RS256 private key that signs access tokens."
-    "shany-signing-key-public-pem"  = "Public half, published as JWKS."
-    "shany-cdn-signing-key"         = "HMAC key for signed Media CDN URLs."
+    "video-platform-signing-key-private-pem" = "RS256 private key that signs access tokens."
+    "video-platform-signing-key-public-pem"  = "Public half, published as JWKS."
+    "video-platform-cdn-signing-key"         = "HMAC key for signed Media CDN URLs."
   }
 
   all_ids = concat(keys(local.derived), keys(local.external))

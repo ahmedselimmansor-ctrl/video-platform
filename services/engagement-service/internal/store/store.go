@@ -5,7 +5,7 @@ import (
 	"context"
 	"time"
 
-	"github.com/shany-app/shany/services/engagement-service/internal/domain"
+	"github.com/ahmedselimmansor-ctrl/video-platform/services/engagement-service/internal/domain"
 )
 
 // Store is the persistence port. Keeping the service layer behind this

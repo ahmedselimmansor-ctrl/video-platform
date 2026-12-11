@@ -21,17 +21,17 @@ locals {
   # database only, so a bad migration in one cannot corrupt another, and any of
   # them can be lifted onto a dedicated instance later without a code change.
   databases = {
-    identity   = "shany_identity"
-    video      = "shany_video"
-    upload     = "shany_upload"
-    transcode  = "shany_transcode"
-    engagement = "shany_engagement"
+    identity   = "video_platform_identity"
+    video      = "video_platform_video"
+    upload     = "video_platform_upload"
+    transcode  = "video_platform_transcode"
+    engagement = "video_platform_engagement"
   }
 }
 
 resource "google_sql_database_instance" "primary" {
   project = var.project_id
-  name    = "shany-pg-${var.environment}"
+  name    = "video-platform-pg-${var.environment}"
   region  = var.region
 
   database_version = "POSTGRES_16"
@@ -139,7 +139,7 @@ resource "google_sql_user" "users" {
   for_each = local.databases
 
   project  = var.project_id
-  name     = "shany_${each.key}"
+  name     = "video_platform_${each.key}"
   instance = google_sql_database_instance.primary.name
   password = random_password.users[each.key].result
 }
@@ -156,7 +156,7 @@ resource "random_password" "video_readonly" {
 
 resource "google_sql_user" "video_readonly" {
   project  = var.project_id
-  name     = "shany_video_ro"
+  name     = "video_platform_video_ro"
   instance = google_sql_database_instance.primary.name
   password = random_password.video_readonly.result
 }

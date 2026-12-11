@@ -11,7 +11,7 @@ variable "labels" { type = map(string) }
  * replication on data with that lifetime would be pure waste.
  */
 resource "google_storage_bucket" "uploads" {
-  name     = "shany-uploads-${var.environment}"
+  name     = "video-platform-uploads-${var.environment}"
   project  = var.project_id
   location = var.region
 
@@ -39,7 +39,7 @@ resource "google_storage_bucket" "uploads" {
   cors {
     # The browser PUTs chunks directly here, so the bucket itself has to permit
     # the cross-origin upload.
-    origin          = ["https://shany.app", "http://localhost:3001"]
+    origin          = ["https://video-platform.app", "http://localhost:3001"]
     method          = ["PUT", "POST", "GET", "HEAD"]
     response_header = ["Content-Type", "Content-Range", "Range", "Location", "X-Goog-*"]
     max_age_seconds = 3600
@@ -55,7 +55,7 @@ resource "google_storage_bucket" "uploads" {
  * that has to survive a region loss. Losing this is losing the catalogue.
  */
 resource "google_storage_bucket" "media" {
-  name     = "shany-media-${var.environment}"
+  name     = "video-platform-media-${var.environment}"
   project  = var.project_id
   location = var.environment == "prod" ? "US" : var.region
 

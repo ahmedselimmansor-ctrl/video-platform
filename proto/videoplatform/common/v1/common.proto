@@ -1,0 +1,62 @@
+syntax = "proto3";
+
+package videoplatform.common.v1;
+
+import "google/protobuf/timestamp.proto";
+
+// Cursor-based pagination. Offsets are deliberately not supported: they drift as
+// rows are inserted and degrade the deeper you page.
+message PageRequest {
+  // Max items to return. Server clamps to [1, 100]; 0 means the server default (20).
+  int32 limit = 1;
+
+  // Opaque cursor from a previous PageResponse. Empty starts at the beginning.
+  string cursor = 2;
+}
+
+message PageResponse {
+  // Empty when there are no more results.
+  string next_cursor = 1;
+
+  // Best-effort; may be absent for large or approximate result sets.
+  optional int64 total_count = 2;
+}
+
+// Echoed by clients that need read-your-writes. Carries the commit point of a
+// prior write so the server can decide between a cached/stale read and a strong
+// read. See docs/01-system-design.md#the-read-your-writes-exception.
+message ConsistencyToken {
+  google.protobuf.Timestamp commit_timestamp = 1;
+  string shard_hint = 2;
+}
+
+enum Visibility {
+  VISIBILITY_UNSPECIFIED = 0;
+  VISIBILITY_PUBLIC = 1;
+  VISIBILITY_UNLISTED = 2;
+  VISIBILITY_PRIVATE = 3;
+  VISIBILITY_SCHEDULED = 4;
+}
+
+// Structured error detail attached to gRPC status via ErrorInfo. Mirrors the
+// RFC 9457 problem+json shape the public REST API returns.
+message ErrorDetail {
+  // Stable machine-readable identifier, e.g. "quota_exceeded".
+  string reason = 1;
+
+  // Human-facing explanation. May change without notice; never switch on it.
+  string message = 2;
+
+  // Structured context, e.g. {"limit": "10", "window": "1h"}.
+  map<string, string> metadata = 3;
+
+  // Seconds to wait before retrying. 0 means the error is not retryable.
+  int32 retry_after_seconds = 4;
+}
+
+message ImageSet {
+  string default_url = 1;
+  string medium_url = 2;
+  string high_url = 3;
+  string maxres_url = 4;
+}

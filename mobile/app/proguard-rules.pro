@@ -13,7 +13,7 @@
 # deserialise. Stripping them makes every call return a raw type at runtime.
 -keepattributes Signature, InnerClasses, EnclosingMethod
 -keepattributes RuntimeVisibleAnnotations, RuntimeVisibleParameterAnnotations
--keep,allowobfuscation interface app.shany.data.api.ShanyApi
+-keep,allowobfuscation interface app.videoplatform.data.api.VideoPlatformApi
 
 # Kotlin coroutines' internal service loader entries.
 -keepclassmembers class kotlinx.coroutines.** { volatile <fields>; }

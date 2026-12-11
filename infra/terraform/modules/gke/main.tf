@@ -19,7 +19,7 @@ variable "labels" { type = map(string) }
 resource "google_container_cluster" "primary" {
   provider = google-beta
 
-  name     = "shany-${var.environment}"
+  name     = "video-platform-${var.environment}"
   location = var.region
   project  = var.project_id
 
@@ -146,8 +146,8 @@ locals {
 resource "google_service_account" "workload" {
   for_each = local.workloads
 
-  account_id   = "shany-${each.key}"
-  display_name = "Shany ${each.key}"
+  account_id   = "video-platform-${replace(each.key, "-service", "")}"
+  display_name = "Video Platform ${each.key}"
   project      = var.project_id
 }
 
@@ -164,7 +164,7 @@ resource "google_service_account_iam_member" "workload_identity" {
 
   service_account_id = google_service_account.workload[each.key].name
   role               = "roles/iam.workloadIdentityUser"
-  member             = "serviceAccount:${var.project_id}.svc.id.goog[shany/${each.key}]"
+  member             = "serviceAccount:${var.project_id}.svc.id.goog[video-platform/${each.key}]"
 }
 
 output "cluster_name" {
@@ -178,7 +178,7 @@ output "cluster_endpoint" {
 
 output "gateway_neg_name" {
   description = "NEG the load balancer targets. Created by the Gateway API resource in infra/k8s."
-  value       = "shany-gateway-neg"
+  value       = "video-platform-gateway-neg"
 }
 
 output "service_account_emails" {

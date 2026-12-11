@@ -1,0 +1,125 @@
+syntax = "proto3";
+
+package videoplatform.engagement.v1;
+
+import "google/protobuf/timestamp.proto";
+import "videoplatform/common/v1/common.proto";
+
+service EngagementService {
+  rpc GetCounters(GetCountersRequest) returns (Counters);
+  rpc BatchGetCounters(BatchGetCountersRequest) returns (BatchGetCountersResponse);
+
+  // Fire-and-forget. Returns immediately; the increment is applied asynchronously.
+  rpc RecordView(RecordViewRequest) returns (RecordViewResponse);
+
+  // A reaction is set membership, not an increment, which makes it naturally
+  // idempotent — replaying the same event cannot double-count.
+  rpc SetReaction(SetReactionRequest) returns (SetReactionResponse);
+  rpc GetReaction(GetReactionRequest) returns (SetReactionResponse);
+
+  rpc SaveWatchProgress(SaveWatchProgressRequest) returns (WatchProgress);
+  rpc GetWatchProgress(GetWatchProgressRequest) returns (WatchProgress);
+  rpc ListWatchHistory(ListWatchHistoryRequest) returns (ListWatchHistoryResponse);
+}
+
+enum ReactionType {
+  REACTION_TYPE_UNSPECIFIED = 0;
+  REACTION_TYPE_NONE = 1;
+  REACTION_TYPE_LIKE = 2;
+  REACTION_TYPE_DISLIKE = 3;
+}
+
+message Counters {
+  string video_id = 1;
+  int64 view_count = 2;
+  int64 like_count = 3;
+  int64 dislike_count = 4;
+  int64 comment_count = 5;
+  // Age of these values. Callers may render a staleness hint above a threshold.
+  google.protobuf.Timestamp as_of = 6;
+}
+
+message GetCountersRequest {
+  string video_id = 1;
+}
+
+message BatchGetCountersRequest {
+  repeated string video_ids = 1;
+}
+
+message BatchGetCountersResponse {
+  map<string, Counters> counters = 1;
+}
+
+message RecordViewRequest {
+  string video_id = 1;
+  // Empty for anonymous viewers.
+  string user_id = 2;
+  string session_id = 3;
+
+  // Client-generated UUID. Dataflow deduplicates on this within a 10-minute
+  // window, which is what makes at-least-once delivery safe to aggregate.
+  string event_id = 4;
+
+  int64 watch_ms = 5;
+  int64 position_ms = 6;
+  string rendition = 7;
+  int64 buffering_ms = 8;
+  int64 startup_ms = 9;
+  string device_type = 10;
+  string country = 11;
+  string referrer = 12;
+  google.protobuf.Timestamp occurred_at = 13;
+}
+
+message RecordViewResponse {
+  bool accepted = 1;
+}
+
+message SetReactionRequest {
+  string video_id = 1;
+  string user_id = 2;
+  ReactionType reaction = 3;
+}
+
+message SetReactionResponse {
+  ReactionType reaction = 1;
+  // Post-write counters, best-effort. May lag by a few seconds.
+  Counters counters = 2;
+}
+
+message GetReactionRequest {
+  string video_id = 1;
+  string user_id = 2;
+}
+
+message WatchProgress {
+  string video_id = 1;
+  string user_id = 2;
+  int64 position_ms = 3;
+  int64 duration_ms = 4;
+  bool completed = 5;
+  google.protobuf.Timestamp updated_at = 6;
+}
+
+message SaveWatchProgressRequest {
+  string video_id = 1;
+  string user_id = 2;
+  int64 position_ms = 3;
+  int64 duration_ms = 4;
+}
+
+message GetWatchProgressRequest {
+  string video_id = 1;
+  string user_id = 2;
+}
+
+message ListWatchHistoryRequest {
+  string user_id = 1;
+  videoplatform.common.v1.PageRequest page = 2;
+}
+
+message ListWatchHistoryResponse {
+  repeated WatchProgress items = 1;
+  videoplatform.common.v1.PageResponse page = 2;
+}

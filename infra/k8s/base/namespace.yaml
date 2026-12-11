@@ -1,9 +1,9 @@
 apiVersion: v1
 kind: Namespace
 metadata:
-  name: shany
+  name: video-platform
   labels:
-    name: shany
+    name: video-platform
     # Autopilot enforces the baseline profile; `restricted` additionally
     # requires non-root, a read-only root filesystem, and no capabilities.
     # Every image here already satisfies it, so enforcing costs nothing and
@@ -19,7 +19,7 @@ apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
   name: default-deny
-  namespace: shany
+  namespace: video-platform
 spec:
   podSelector: {}
   policyTypes:
@@ -32,7 +32,7 @@ apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
   name: allow-dns
-  namespace: shany
+  namespace: video-platform
 spec:
   podSelector: {}
   policyTypes:
@@ -54,8 +54,8 @@ spec:
 apiVersion: v1
 kind: ResourceQuota
 metadata:
-  name: shany-quota
-  namespace: shany
+  name: video-platform-quota
+  namespace: video-platform
 spec:
   hard:
     # A ceiling, not a target. Its job is to stop a runaway HPA or a bad

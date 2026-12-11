@@ -140,7 +140,7 @@ async function parseProblem(response: Response): Promise<Problem> {
   try {
     const body = (await response.json()) as Partial<Problem>;
     return {
-      type: body.type ?? 'https://api.shany.app/errors/unknown',
+      type: body.type ?? 'https://api.video-platform.app/errors/unknown',
       title: body.title ?? response.statusText,
       status: body.status ?? response.status,
       detail: body.detail,
@@ -153,7 +153,7 @@ async function parseProblem(response: Response): Promise<Problem> {
     // A non-JSON error body means something failed before our services did —
     // a proxy, the LB, or a network fault.
     return {
-      type: 'https://api.shany.app/errors/unknown',
+      type: 'https://api.video-platform.app/errors/unknown',
       title: response.statusText || 'Request failed',
       status: response.status,
     };

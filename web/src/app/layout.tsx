@@ -7,11 +7,11 @@ import { Providers } from './providers';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: { default: 'Shany', template: '%s · Shany' },
+  title: { default: 'Video Platform', template: '%s · Video Platform' },
   description: 'Watch, upload, and share video.',
   // Absolute URLs for social cards; relative ones break when a crawler
   // resolves them against its own origin.
-  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? 'https://shany.app'),
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? 'https://video-platform.app'),
 };
 
 export const viewport: Viewport = {

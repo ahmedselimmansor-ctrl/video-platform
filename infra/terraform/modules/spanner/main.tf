@@ -5,10 +5,10 @@ variable "processing_units" { type = number }
 variable "labels" { type = map(string) }
 
 resource "google_spanner_instance" "main" {
-  name         = "shany-${var.environment}"
+  name         = "video-platform-${var.environment}"
   project      = var.project_id
   config       = var.instance_config
-  display_name = "Shany ${var.environment}"
+  display_name = "Video Platform ${var.environment}"
 
   processing_units = var.processing_units
 
@@ -38,7 +38,7 @@ resource "google_spanner_instance" "main" {
 
 resource "google_spanner_database" "main" {
   instance = google_spanner_instance.main.name
-  name     = "shany-db"
+  name     = "video-platform-db"
   project  = var.project_id
 
   # The schema is applied from files rather than inline so it is reviewable as

@@ -11,11 +11,11 @@ import { Reflector } from '@nestjs/core';
 import type { Request } from 'express';
 import { createRemoteJWKSet, jwtVerify, type JWTPayload } from 'jose';
 
-export const PUBLIC_KEY = 'shany:public';
+export const PUBLIC_KEY = 'video-platform:public';
 /** Marks a route as reachable without a token. */
 export const Public = () => SetMetadata(PUBLIC_KEY, true);
 
-export const OPTIONAL_AUTH_KEY = 'shany:optional-auth';
+export const OPTIONAL_AUTH_KEY = 'video-platform:optional-auth';
 /** Marks a route that works anonymously but personalises when a token is present. */
 export const OptionalAuth = () => SetMetadata(OPTIONAL_AUTH_KEY, true);
 

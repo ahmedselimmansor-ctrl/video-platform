@@ -114,7 +114,7 @@ export class UpstreamClient {
         if ((error as Error).name === 'AbortError') {
           throw new HttpException(
             {
-              type: 'https://api.shany.app/errors/deadline-exceeded',
+              type: 'https://api.video-platform.app/errors/deadline-exceeded',
               title: 'Request took too long',
               status: 504,
               detail: `${this.options.name} did not respond in time.`,
@@ -124,7 +124,7 @@ export class UpstreamClient {
         }
         throw new HttpException(
           {
-            type: 'https://api.shany.app/errors/unavailable',
+            type: 'https://api.video-platform.app/errors/unavailable',
             title: 'Dependency unavailable',
             status: 503,
             detail: `${this.options.name} is not reachable.`,
@@ -176,7 +176,7 @@ export class UpstreamClient {
         });
         throw new HttpException(
           {
-            type: 'https://api.shany.app/errors/deadline-exceeded',
+            type: 'https://api.video-platform.app/errors/deadline-exceeded',
             title: 'Request took too long',
             status: 504,
             detail: 'An upstream service did not respond in time.',
@@ -186,7 +186,7 @@ export class UpstreamClient {
       }
       throw new HttpException(
         {
-          type: 'https://api.shany.app/errors/unavailable',
+          type: 'https://api.video-platform.app/errors/unavailable',
           title: 'Dependency unavailable',
           status: 503,
           detail: `${this.options.name} is not reachable.`,

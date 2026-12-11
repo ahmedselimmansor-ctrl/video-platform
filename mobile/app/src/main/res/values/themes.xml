@@ -9,7 +9,7 @@
       Material3.DayNight.NoActionBar: no action bar (Compose draws its own), and
       the background follows the system setting.
     -->
-    <style name="Theme.Shany" parent="Theme.Material3.DayNight.NoActionBar">
+    <style name="Theme.VideoPlatform" parent="Theme.Material3.DayNight.NoActionBar">
         <!-- Edge-to-edge: the Activity draws behind the system bars, so they
              must be transparent or the video player gets letterboxed by them. -->
         <item name="android:statusBarColor">@android:color/transparent</item>

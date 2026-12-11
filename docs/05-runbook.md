@@ -57,7 +57,7 @@ gcloud logging read 'resource.type="http_load_balancer" AND httpRequest.status=2
   --limit=50 --format='value(httpRequest.requestUrl, jsonPayload.cacheHit)'
 
 # Confirm headers on a sample segment
-curl -sI "https://cdn.shany.app/<video_id>/hls/720p/seg-00000.ts" | grep -i cache
+curl -sI "https://cdn.video-platform.app/<video_id>/hls/720p/seg-00000.ts" | grep -i cache
 ```
 If headers regressed, fix and **backfill** with a metadata-only rewrite over affected
 objects. Do not wait for natural expiry — segments are cached for a year.
@@ -86,12 +86,12 @@ worse by adding connections.
 ### Spanner CPU high
 
 ```bash
-gcloud spanner databases execute-sql shany-db --instance=shany \
+gcloud spanner databases execute-sql video-platform-db --instance=video-platform \
   --sql="SELECT text, execution_count, avg_latency_seconds
          FROM SPANNER_SYS.QUERY_STATS_TOP_MINUTE
          ORDER BY avg_latency_seconds * execution_count DESC LIMIT 10"
 
-gcloud spanner databases execute-sql shany-db --instance=shany \
+gcloud spanner databases execute-sql video-platform-db --instance=video-platform \
   --sql="SELECT * FROM SPANNER_SYS.LOCK_STATS_TOP_MINUTE ORDER BY
          total_lock_wait_seconds DESC LIMIT 10"
 ```
@@ -158,7 +158,7 @@ CDN key, and anything that references it has to come later. That is what makes
 this two passes rather than one.
 
 ```bash
-export PROJECT_ID=shany-prod ENVIRONMENT=prod
+export PROJECT_ID=video-platform-prod ENVIRONMENT=prod
 
 # 1. Everything that does not depend on a secret value. The CDN keyset is
 #    skipped on this pass because cdn_signing_key_version defaults to empty.
@@ -184,8 +184,8 @@ make k8s-apply
 
 ### Why step 4 exists
 
-The manifests reference `shany-db`, `shany-redis`, `shany-signing-key`, and
-`shany-cdn`. Those are Kubernetes Secrets; Terraform manages Secret Manager.
+The manifests reference `video-platform-db`, `video-platform-redis`, `video-platform-signing-key`, and
+`video-platform-cdn`. Those are Kubernetes Secrets; Terraform manages Secret Manager.
 `make secrets-sync` is the bridge. It refuses to apply anything if any source
 is missing or has no enabled version, because a partially-populated Secret is
 worse than an absent one — the pods start, come up against a key that exists
@@ -202,7 +202,7 @@ Secrets do not reach running pods on their own:
 ```bash
 FORCE=true make secrets-keygen   # mint new key material
 make secrets-sync                # update the Kubernetes Secrets
-kubectl rollout restart deployment -n shany
+kubectl rollout restart deployment -n video-platform
 ```
 
 Rotating the signing key invalidates every access token issued under it.
@@ -278,5 +278,5 @@ that the origin tier never has to be sized for peak *viewing*, only for peak *in
 3. Check recent deploys: `kubectl rollout history deploy/<service>`. Most incidents are a deploy.
 4. If a recent deploy correlates → roll back first, investigate after.
 5. Mitigate before diagnosing. Restoring service is the goal; root cause is the follow-up.
-6. Post an incident note in `#shany-incidents` with impact, current state, and next update time.
+6. Post an incident note in `#video-platform-incidents` with impact, current state, and next update time.
 7. Blameless postmortem within 48 h for anything that consumed > 10% of an error budget.

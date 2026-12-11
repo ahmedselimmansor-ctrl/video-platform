@@ -8,17 +8,17 @@ apiVersion: v1
 kind: ServiceAccount
 metadata:
   name: engagement-service
-  namespace: shany
+  namespace: video-platform
   annotations:
     # Workload Identity: this KSA maps to a Google service account with exactly
     # the Bigtable permissions this service needs, and no JSON key exists.
-    iam.gke.io/gcp-service-account: shany-engagement-service@PROJECT_ID.iam.gserviceaccount.com
+    iam.gke.io/gcp-service-account: video-platform-engagement@PROJECT_ID.iam.gserviceaccount.com
 ---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: engagement-service
-  namespace: shany
+  namespace: video-platform
   labels:
     app: engagement-service
 spec:
@@ -81,7 +81,7 @@ spec:
 
       containers:
         - name: engagement-service
-          image: us-central1-docker.pkg.dev/PROJECT_ID/shany/engagement-service:latest
+          image: us-central1-docker.pkg.dev/PROJECT_ID/video-platform/engagement-service:latest
           imagePullPolicy: IfNotPresent
 
           ports:
@@ -99,13 +99,13 @@ spec:
               value: json
             - name: GCP_PROJECT_ID
               valueFrom:
-                configMapKeyRef: { name: shany-config, key: project_id }
+                configMapKeyRef: { name: video-platform-config, key: project_id }
             - name: BIGTABLE_INSTANCE
               valueFrom:
-                configMapKeyRef: { name: shany-config, key: bigtable_instance }
+                configMapKeyRef: { name: video-platform-config, key: bigtable_instance }
             - name: ENV
               valueFrom:
-                configMapKeyRef: { name: shany-config, key: environment }
+                configMapKeyRef: { name: video-platform-config, key: environment }
             # Comments are relational and need read-your-writes, so they live
             # in Postgres rather than beside the counters in Bigtable. The
             # service refuses to start without this when ENV=prod: the
@@ -113,7 +113,7 @@ spec:
             # serving comments that vanish on restart is worse than not
             # starting at all.
             - name: DATABASE_URL
-              valueFrom: { secretKeyRef: { name: shany-db, key: engagement_url } }
+              valueFrom: { secretKeyRef: { name: video-platform-db, key: engagement_url } }
             # Watch beacons are mirrored onto this topic for the analytics
             # pipeline. Unset disables reporting rather than failing startup:
             # the stream is downstream of everything the product serves, and a
@@ -181,7 +181,7 @@ apiVersion: v1
 kind: Service
 metadata:
   name: engagement-service
-  namespace: shany
+  namespace: video-platform
 spec:
   type: ClusterIP
   selector:
@@ -198,7 +198,7 @@ apiVersion: autoscaling/v2
 kind: HorizontalPodAutoscaler
 metadata:
   name: engagement-service
-  namespace: shany
+  namespace: video-platform
 spec:
   scaleTargetRef:
     apiVersion: apps/v1
@@ -255,7 +255,7 @@ apiVersion: policy/v1
 kind: PodDisruptionBudget
 metadata:
   name: engagement-service
-  namespace: shany
+  namespace: video-platform
 spec:
   # minAvailable as a percentage, not a fixed count: a fixed count that made
   # sense at 3 replicas silently permits draining 90% of the fleet at 30.
@@ -268,7 +268,7 @@ apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
   name: engagement-service
-  namespace: shany
+  namespace: video-platform
 spec:
   podSelector:
     matchLabels:

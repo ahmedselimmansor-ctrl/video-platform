@@ -10,9 +10,9 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/shany-app/shany/services/pkg/log"
-	"github.com/shany-app/shany/services/pkg/metrics"
-	"github.com/shany-app/shany/services/pkg/problem"
+	"github.com/ahmedselimmansor-ctrl/video-platform/services/pkg/log"
+	"github.com/ahmedselimmansor-ctrl/video-platform/services/pkg/metrics"
+	"github.com/ahmedselimmansor-ctrl/video-platform/services/pkg/problem"
 )
 
 type contextKey string

@@ -1,4 +1,4 @@
-module github.com/shany-app/shany/services/pkg
+module github.com/ahmedselimmansor-ctrl/video-platform/services/pkg
 
 go 1.25.0
 

@@ -5,7 +5,7 @@ plugins {
 }
 
 allprojects {
-    group = "app.shany"
+    group = "app.videoplatform"
     version = System.getenv("IMAGE_TAG") ?: "dev"
 }
 

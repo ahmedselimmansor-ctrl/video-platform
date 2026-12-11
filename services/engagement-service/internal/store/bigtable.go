@@ -12,7 +12,7 @@ import (
 	"cloud.google.com/go/bigtable"
 	"google.golang.org/api/option"
 
-	"github.com/shany-app/shany/services/engagement-service/internal/domain"
+	"github.com/ahmedselimmansor-ctrl/video-platform/services/engagement-service/internal/domain"
 )
 
 // Table and column-family names. Families are created by Terraform, not at

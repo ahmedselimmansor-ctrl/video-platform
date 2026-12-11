@@ -88,8 +88,8 @@ async function bootstrap(): Promise<void> {
 
   if (config.get<string>('ENV') !== 'prod') {
     const openApiConfig = new DocumentBuilder()
-      .setTitle('Shany API')
-      .setDescription('Public API for the Shany video platform')
+      .setTitle('Video Platform API')
+      .setDescription('Public API for the Video Platform')
       .setVersion('1.0')
       .addBearerAuth()
       .build();

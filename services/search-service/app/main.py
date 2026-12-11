@@ -30,7 +30,7 @@ logger = logging.getLogger("search")
 class Settings(BaseSettings):
     http_port: int = 8088
     env: str = "dev"
-    database_url: str = "postgresql://shany:shany@localhost:5432/shany_video"
+    database_url: str = "postgresql://video_platform:video_platform@localhost:5432/video_platform_video"
     #: Bounded pool: exceeding it fails fast rather than queueing past the
     #: caller's deadline.
     db_min_conns: int = 2
@@ -59,7 +59,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
 
 app = FastAPI(
-    title="Shany search service",
+    title="Video Platform search service",
     version="1.0.0",
     lifespan=lifespan,
     docs_url=None if settings.env == "prod" else "/docs",

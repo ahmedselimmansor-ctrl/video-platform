@@ -14,7 +14,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/shany-app/shany/services/upload-service/internal/domain"
+	"github.com/ahmedselimmansor-ctrl/video-platform/services/upload-service/internal/domain"
 )
 
 // Repository is the persistence port. The service depends on this rather than

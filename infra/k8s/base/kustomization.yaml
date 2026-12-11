@@ -1,7 +1,7 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 
-namespace: shany
+namespace: video-platform
 
 resources:
   - namespace.yaml
@@ -19,7 +19,7 @@ resources:
 
 labels:
   - pairs:
-      app.kubernetes.io/part-of: shany
+      app.kubernetes.io/part-of: video-platform
     # Not applied to selectors: a label that is part of a Deployment's selector
     # is immutable, so adding one later makes the next apply fail outright.
     includeSelectors: false
@@ -32,18 +32,18 @@ labels:
 # Keeping the base deployable-but-wrong rather than deployable-by-default means
 # nobody accidentally applies the base to a real cluster.
 configMapGenerator:
-  - name: shany-config
+  - name: video-platform-config
     literals:
       - project_id=PROJECT_ID
       - environment=dev
-      - bigtable_instance=shany-dev
-      - media_bucket_uri=gs://shany-media-dev
-      - uploads_bucket=shany-uploads-dev
-      - cdn_base_url=https://cdn.shany.app
+      - bigtable_instance=video-platform-dev
+      - media_bucket_uri=gs://video-platform-media-dev
+      - uploads_bucket=video-platform-uploads-dev
+      - cdn_base_url=https://cdn.video-platform.app
       # Fully-qualified BigQuery dataset the ranker reads its watch signal from.
-      - analytics_dataset=shany-dev.shany_analytics_dev
-      - token_issuer=https://api.shany.app
-      - token_audience=shany-api
+      - analytics_dataset=video-platform-dev.video_platform_analytics_dev
+      - token_issuer=https://api.video-platform.app
+      - token_audience=video-platform-api
       - jwks_url=http://identity-service:8081/v1/auth/.well-known/jwks.json
       - cors_origins=http://localhost:3001
 
@@ -55,9 +55,9 @@ generatorOptions:
   disableNameSuffixHash: false
 
 images:
-  - name: us-central1-docker.pkg.dev/PROJECT_ID/shany/api-gateway
+  - name: us-central1-docker.pkg.dev/PROJECT_ID/video-platform/api-gateway
     newTag: latest
-  - name: us-central1-docker.pkg.dev/PROJECT_ID/shany/engagement-service
+  - name: us-central1-docker.pkg.dev/PROJECT_ID/video-platform/engagement-service
     newTag: latest
-  - name: us-central1-docker.pkg.dev/PROJECT_ID/shany/transcode-service
+  - name: us-central1-docker.pkg.dev/PROJECT_ID/video-platform/transcode-service
     newTag: latest

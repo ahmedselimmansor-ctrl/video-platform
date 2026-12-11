@@ -12,9 +12,9 @@ import (
 	"log/slog"
 	"time"
 
-	"github.com/shany-app/shany/services/pkg/log"
-	"github.com/shany-app/shany/services/pkg/retry"
-	"github.com/shany-app/shany/services/transcode-service/internal/ladder"
+	"github.com/ahmedselimmansor-ctrl/video-platform/services/pkg/log"
+	"github.com/ahmedselimmansor-ctrl/video-platform/services/pkg/retry"
+	"github.com/ahmedselimmansor-ctrl/video-platform/services/transcode-service/internal/ladder"
 )
 
 // UploadedEvent is the payload of `video.uploaded`, derived from the GCS
@@ -30,9 +30,9 @@ type UploadedEvent struct {
 // SessionID, VideoID and UserID come from the custom metadata upload-service
 // wrote when it created the resumable session. An object without them was not
 // created by us.
-func (e UploadedEvent) SessionID() string { return e.Metadata["shany-session-id"] }
-func (e UploadedEvent) VideoID() string   { return e.Metadata["shany-video-id"] }
-func (e UploadedEvent) UserID() string    { return e.Metadata["shany-user-id"] }
+func (e UploadedEvent) SessionID() string { return e.Metadata["video-platform-session-id"] }
+func (e UploadedEvent) VideoID() string   { return e.Metadata["video-platform-video-id"] }
+func (e UploadedEvent) UserID() string    { return e.Metadata["video-platform-user-id"] }
 
 // JobState is the persisted record of a transcode job.
 type JobState struct {
@@ -121,7 +121,7 @@ type Handler struct {
 
 type Options struct {
 	// OutputRoot is the bucket URI renditions are written under,
-	// e.g. "gs://shany-media".
+	// e.g. "gs://video-platform-media".
 	OutputRoot string
 	Now        func() time.Time
 }

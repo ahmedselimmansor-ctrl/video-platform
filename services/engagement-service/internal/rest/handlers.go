@@ -11,11 +11,11 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/shany-app/shany/services/engagement-service/internal/comments"
-	"github.com/shany-app/shany/services/engagement-service/internal/domain"
-	"github.com/shany-app/shany/services/engagement-service/internal/service"
-	"github.com/shany-app/shany/services/pkg/httpx"
-	"github.com/shany-app/shany/services/pkg/problem"
+	"github.com/ahmedselimmansor-ctrl/video-platform/services/engagement-service/internal/comments"
+	"github.com/ahmedselimmansor-ctrl/video-platform/services/engagement-service/internal/domain"
+	"github.com/ahmedselimmansor-ctrl/video-platform/services/engagement-service/internal/service"
+	"github.com/ahmedselimmansor-ctrl/video-platform/services/pkg/httpx"
+	"github.com/ahmedselimmansor-ctrl/video-platform/services/pkg/problem"
 )
 
 type Handler struct {

@@ -7,13 +7,13 @@
 // docs/01-system-design.md#idempotency-retry-exponential-backoff.
 //
 //	# See what is waiting, without consuming it
-//	dlq-replay -project shany-prod -topic video.transcoded -inspect
+//	dlq-replay -project video-platform-prod -topic video.transcoded -inspect
 //
 //	# Replay everything, after the fix is deployed
-//	dlq-replay -project shany-prod -topic video.transcoded
+//	dlq-replay -project video-platform-prod -topic video.transcoded
 //
 //	# Replay one video's messages only
-//	dlq-replay -project shany-prod -topic video.transcoded -filter 9a2b-...
+//	dlq-replay -project video-platform-prod -topic video.transcoded -filter 9a2b-...
 package main
 
 import (

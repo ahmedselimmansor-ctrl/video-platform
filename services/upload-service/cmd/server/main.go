@@ -19,17 +19,17 @@ import (
 	"golang.org/x/oauth2"
 	"golang.org/x/oauth2/google"
 
-	"github.com/shany-app/shany/services/pkg/config"
-	uploadv1 "github.com/shany-app/shany/services/pkg/gen/shany/upload/v1"
-	"github.com/shany-app/shany/services/pkg/grpcx"
-	"github.com/shany-app/shany/services/pkg/httpx"
-	"github.com/shany-app/shany/services/pkg/log"
-	"github.com/shany-app/shany/services/pkg/metrics"
-	"github.com/shany-app/shany/services/upload-service/internal/repo"
-	"github.com/shany-app/shany/services/upload-service/internal/rest"
-	"github.com/shany-app/shany/services/upload-service/internal/rpc"
-	"github.com/shany-app/shany/services/upload-service/internal/service"
-	"github.com/shany-app/shany/services/upload-service/internal/storage"
+	"github.com/ahmedselimmansor-ctrl/video-platform/services/pkg/config"
+	uploadv1 "github.com/ahmedselimmansor-ctrl/video-platform/services/pkg/gen/videoplatform/upload/v1"
+	"github.com/ahmedselimmansor-ctrl/video-platform/services/pkg/grpcx"
+	"github.com/ahmedselimmansor-ctrl/video-platform/services/pkg/httpx"
+	"github.com/ahmedselimmansor-ctrl/video-platform/services/pkg/log"
+	"github.com/ahmedselimmansor-ctrl/video-platform/services/pkg/metrics"
+	"github.com/ahmedselimmansor-ctrl/video-platform/services/upload-service/internal/repo"
+	"github.com/ahmedselimmansor-ctrl/video-platform/services/upload-service/internal/rest"
+	"github.com/ahmedselimmansor-ctrl/video-platform/services/upload-service/internal/rpc"
+	"github.com/ahmedselimmansor-ctrl/video-platform/services/upload-service/internal/service"
+	"github.com/ahmedselimmansor-ctrl/video-platform/services/upload-service/internal/storage"
 )
 
 func main() {

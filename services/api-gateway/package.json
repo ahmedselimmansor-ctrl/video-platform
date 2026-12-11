@@ -1,7 +1,7 @@
 {
-  "name": "@shany/api-gateway",
+  "name": "@video-platform/api-gateway",
   "version": "1.0.0",
-  "description": "Shany API gateway — edge auth, rate limiting, aggregation, and realtime fan-out",
+  "description": "Video Platform API gateway — edge auth, rate limiting, aggregation, and realtime fan-out",
   "private": true,
   "license": "UNLICENSED",
   "scripts": {

@@ -1,4 +1,4 @@
-module github.com/shany-app/shany/services/engagement-service
+module github.com/ahmedselimmansor-ctrl/video-platform/services/engagement-service
 
 go 1.25.0
 

@@ -13,7 +13,7 @@ import (
 	"cloud.google.com/go/bigtable"
 	"google.golang.org/api/option"
 
-	"github.com/shany-app/shany/services/feed-service/internal/fanout"
+	"github.com/ahmedselimmansor-ctrl/video-platform/services/feed-service/internal/fanout"
 )
 
 // Tables and column families. Created by Terraform, never at runtime — a

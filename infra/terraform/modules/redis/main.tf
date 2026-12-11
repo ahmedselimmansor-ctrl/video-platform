@@ -23,7 +23,7 @@ locals {
  */
 resource "google_redis_instance" "cache" {
   project        = var.project_id
-  name           = "shany-cache-${var.environment}"
+  name           = "video-platform-cache-${var.environment}"
   region         = var.region
   tier           = local.is_prod ? "STANDARD_HA" : "BASIC"
   memory_size_gb = var.memory_size_gb
@@ -32,7 +32,7 @@ resource "google_redis_instance" "cache" {
   connect_mode       = "PRIVATE_SERVICE_ACCESS"
 
   redis_version = "REDIS_7_2"
-  display_name  = "Shany cache and rate-limit store (${var.environment})"
+  display_name  = "Video Platform cache and rate-limit store (${var.environment})"
 
   auth_enabled            = true
   transit_encryption_mode = "SERVER_AUTHENTICATION"

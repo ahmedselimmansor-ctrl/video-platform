@@ -19,7 +19,7 @@ interface ProblemDocument {
   retry_after?: number;
 }
 
-const TYPE_BASE = 'https://api.shany.app/errors/';
+const TYPE_BASE = 'https://api.video-platform.app/errors/';
 
 /**
  * Renders every error as RFC 9457 problem+json, matching what the Go, JVM and

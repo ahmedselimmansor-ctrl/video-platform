@@ -1,0 +1,90 @@
+syntax = "proto3";
+
+package videoplatform.upload.v1;
+
+import "google/protobuf/timestamp.proto";
+import "videoplatform/common/v1/common.proto";
+
+service UploadService {
+  // Idempotent on (user_id, idempotency_key): a retry returns the same session
+  // and the same resumable URL rather than orphaning a staging object.
+  rpc CreateUploadSession(CreateUploadSessionRequest) returns (UploadSession);
+
+  // Used by clients to resume — returns the committed byte offset.
+  rpc GetUploadSession(GetUploadSessionRequest) returns (UploadSession);
+
+  // Client-side hint that the PUT finished. The authoritative trigger is the
+  // GCS object.finalize event; this only shortens the perceived latency.
+  rpc CompleteUpload(CompleteUploadRequest) returns (UploadSession);
+
+  rpc AbortUpload(AbortUploadRequest) returns (AbortUploadResponse);
+}
+
+enum UploadStatus {
+  UPLOAD_STATUS_UNSPECIFIED = 0;
+  UPLOAD_STATUS_PENDING = 1;
+  UPLOAD_STATUS_IN_PROGRESS = 2;
+  UPLOAD_STATUS_COMPLETED = 3;
+  UPLOAD_STATUS_EXPIRED = 4;
+  UPLOAD_STATUS_ABORTED = 5;
+}
+
+message UploadSession {
+  string session_id = 1;
+  string video_id = 2;
+  string user_id = 3;
+
+  // GCS resumable session URI. The client PUTs chunks directly here; bytes
+  // never pass through our compute.
+  string upload_url = 4;
+
+  string object_name = 5;
+  string content_type = 6;
+  int64 declared_size = 7;
+  int64 received_size = 8;
+  UploadStatus status = 9;
+
+  // Recommended chunk size in bytes (8 MiB). Must be a multiple of 256 KiB for
+  // GCS resumable uploads.
+  int64 chunk_size = 10;
+
+  google.protobuf.Timestamp expires_at = 11;
+  google.protobuf.Timestamp created_at = 12;
+  google.protobuf.Timestamp completed_at = 13;
+}
+
+message CreateUploadSessionRequest {
+  string user_id = 1;
+  string filename = 2;
+  string content_type = 3;
+  int64 size_bytes = 4;
+
+  // Optional metadata applied to the created video record.
+  string title = 5;
+  string description = 6;
+  videoplatform.common.v1.Visibility visibility = 7;
+
+  // Required. Reusing a key returns the existing session unchanged.
+  string idempotency_key = 8;
+}
+
+message GetUploadSessionRequest {
+  string session_id = 1;
+  string user_id = 2;
+}
+
+message CompleteUploadRequest {
+  string session_id = 1;
+  string user_id = 2;
+  // Optional client-computed CRC32C for early corruption detection.
+  optional string checksum_crc32c = 3;
+}
+
+message AbortUploadRequest {
+  string session_id = 1;
+  string user_id = 2;
+}
+
+message AbortUploadResponse {
+  bool aborted = 1;
+}

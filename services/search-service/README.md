@@ -15,7 +15,7 @@ right up until two services try to change the same column in the same release.
 The owner runs the migration; this service reads the result.
 
 Concretely, it means search-service connects to the **video database** with a
-read-only role — `DATABASE_URL` points at `shany_video`, not a database of its
+read-only role — `DATABASE_URL` points at `video_platform_video`, not a database of its
 own — and issues no DDL at all.
 
 ## Why Postgres full-text rather than a search cluster

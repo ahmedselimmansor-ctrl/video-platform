@@ -1,4 +1,4 @@
-module github.com/shany-app/shany/tools/dlq-replay
+module github.com/ahmedselimmansor-ctrl/video-platform/tools/dlq-replay
 
 go 1.25.0
 

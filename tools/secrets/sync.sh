@@ -16,7 +16,7 @@ set -euo pipefail
 
 PROJECT_ID="${PROJECT_ID:-}"
 ENVIRONMENT="${ENVIRONMENT:-prod}"
-NAMESPACE="${NAMESPACE:-shany}"
+NAMESPACE="${NAMESPACE:-video-platform}"
 DRY_RUN="${DRY_RUN:-false}"
 
 if [[ -z "$PROJECT_ID" ]]; then
@@ -29,16 +29,16 @@ fi
 # The Secret Manager id is this short name with "-$ENVIRONMENT" appended, which
 # is how the same script serves staging and production without a second copy.
 MAPPINGS=(
-  "shany-db:identity_url:shany-db-identity-url"
-  "shany-db:video_url:shany-db-video-url"
-  "shany-db:video_readonly_url:shany-db-video-readonly-url"
-  "shany-db:upload_url:shany-db-upload-url"
-  "shany-db:transcode_url:shany-db-transcode-url"
-  "shany-db:engagement_url:shany-db-engagement-url"
-  "shany-redis:url:shany-redis-url"
-  "shany-signing-key:private_pem:shany-signing-key-private-pem"
-  "shany-signing-key:public_pem:shany-signing-key-public-pem"
-  "shany-cdn:signing_key:shany-cdn-signing-key"
+  "video-platform-db:identity_url:video-platform-db-identity-url"
+  "video-platform-db:video_url:video-platform-db-video-url"
+  "video-platform-db:video_readonly_url:video-platform-db-video-readonly-url"
+  "video-platform-db:upload_url:video-platform-db-upload-url"
+  "video-platform-db:transcode_url:video-platform-db-transcode-url"
+  "video-platform-db:engagement_url:video-platform-db-engagement-url"
+  "video-platform-redis:url:video-platform-redis-url"
+  "video-platform-signing-key:private_pem:video-platform-signing-key-private-pem"
+  "video-platform-signing-key:public_pem:video-platform-signing-key-public-pem"
+  "video-platform-cdn:signing_key:video-platform-cdn-signing-key"
 )
 
 fail=0
@@ -131,5 +131,5 @@ cat <<'MSG'
 
 Done. Pods do not pick up a changed Secret until they restart:
 
-    kubectl rollout restart deployment -n shany
+    kubectl rollout restart deployment -n video-platform
 MSG

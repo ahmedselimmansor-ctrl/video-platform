@@ -50,7 +50,7 @@ export const usePlayerStore = create<PlayerState>()(
       setCaptionsEnabled: (captionsEnabled) => set({ captionsEnabled }),
     }),
     {
-      name: 'shany-player',
+      name: 'video-platform-player',
       partialize: (state) => ({
         volume: state.volume,
         muted: state.muted,

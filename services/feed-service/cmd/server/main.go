@@ -13,19 +13,19 @@ import (
 
 	"cloud.google.com/go/pubsub"
 
-	"github.com/shany-app/shany/services/feed-service/internal/consumer"
-	eventsPkg "github.com/shany-app/shany/services/feed-service/internal/events"
-	"github.com/shany-app/shany/services/feed-service/internal/fanout"
-	"github.com/shany-app/shany/services/feed-service/internal/rest"
-	"github.com/shany-app/shany/services/feed-service/internal/rpc"
-	"github.com/shany-app/shany/services/feed-service/internal/service"
-	"github.com/shany-app/shany/services/feed-service/internal/store"
-	"github.com/shany-app/shany/services/pkg/config"
-	feedv1 "github.com/shany-app/shany/services/pkg/gen/shany/feed/v1"
-	"github.com/shany-app/shany/services/pkg/grpcx"
-	"github.com/shany-app/shany/services/pkg/httpx"
-	"github.com/shany-app/shany/services/pkg/log"
-	"github.com/shany-app/shany/services/pkg/metrics"
+	"github.com/ahmedselimmansor-ctrl/video-platform/services/feed-service/internal/consumer"
+	eventsPkg "github.com/ahmedselimmansor-ctrl/video-platform/services/feed-service/internal/events"
+	"github.com/ahmedselimmansor-ctrl/video-platform/services/feed-service/internal/fanout"
+	"github.com/ahmedselimmansor-ctrl/video-platform/services/feed-service/internal/rest"
+	"github.com/ahmedselimmansor-ctrl/video-platform/services/feed-service/internal/rpc"
+	"github.com/ahmedselimmansor-ctrl/video-platform/services/feed-service/internal/service"
+	"github.com/ahmedselimmansor-ctrl/video-platform/services/feed-service/internal/store"
+	"github.com/ahmedselimmansor-ctrl/video-platform/services/pkg/config"
+	feedv1 "github.com/ahmedselimmansor-ctrl/video-platform/services/pkg/gen/videoplatform/feed/v1"
+	"github.com/ahmedselimmansor-ctrl/video-platform/services/pkg/grpcx"
+	"github.com/ahmedselimmansor-ctrl/video-platform/services/pkg/httpx"
+	"github.com/ahmedselimmansor-ctrl/video-platform/services/pkg/log"
+	"github.com/ahmedselimmansor-ctrl/video-platform/services/pkg/metrics"
 )
 
 func main() {

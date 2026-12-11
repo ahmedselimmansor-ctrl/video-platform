@@ -22,7 +22,7 @@ variable "environment" {
 variable "domain_names" {
   description = "Domains served by the global load balancer."
   type        = list(string)
-  default     = ["api.shany.app", "shany.app", "cdn.shany.app"]
+  default     = ["api.video-platform.app", "video-platform.app", "cdn.video-platform.app"]
 }
 
 variable "spanner_instance_config" {

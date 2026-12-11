@@ -1,13 +1,13 @@
 version: v2
 modules:
   - path: .
-    name: buf.build/shany/platform
+    name: buf.build/video-platform/platform
 
 lint:
   use:
     - STANDARD
   except:
-    # Package names already carry the version (shany.video.v1); requiring the
+    # Package names already carry the version (videoplatform.video.v1); requiring the
     # suffix on the directory as well is redundant here.
     - PACKAGE_VERSION_SUFFIX
 

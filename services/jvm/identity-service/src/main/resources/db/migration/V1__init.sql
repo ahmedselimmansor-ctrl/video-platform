@@ -26,7 +26,7 @@ CREATE TABLE users (
     updated_at        TIMESTAMPTZ  NOT NULL DEFAULT now()
 );
 
--- Case-insensitive uniqueness: @Shany and @shany must not be different people.
+-- Case-insensitive uniqueness: @VideoPlatform and @videoplatform must not be different people.
 CREATE UNIQUE INDEX users_by_handle ON users (lower(handle));
 CREATE UNIQUE INDEX users_by_email  ON users (lower(email));
 

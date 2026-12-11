@@ -9,11 +9,11 @@ import (
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
-	"github.com/shany-app/shany/services/engagement-service/internal/domain"
-	"github.com/shany-app/shany/services/engagement-service/internal/service"
-	commonv1 "github.com/shany-app/shany/services/pkg/gen/shany/common/v1"
-	engagementv1 "github.com/shany-app/shany/services/pkg/gen/shany/engagement/v1"
-	"github.com/shany-app/shany/services/pkg/grpcx"
+	"github.com/ahmedselimmansor-ctrl/video-platform/services/engagement-service/internal/domain"
+	"github.com/ahmedselimmansor-ctrl/video-platform/services/engagement-service/internal/service"
+	commonv1 "github.com/ahmedselimmansor-ctrl/video-platform/services/pkg/gen/videoplatform/common/v1"
+	engagementv1 "github.com/ahmedselimmansor-ctrl/video-platform/services/pkg/gen/videoplatform/engagement/v1"
+	"github.com/ahmedselimmansor-ctrl/video-platform/services/pkg/grpcx"
 )
 
 type Server struct {

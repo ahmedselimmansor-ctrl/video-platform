@@ -8,10 +8,10 @@ import (
 	"sort"
 	"time"
 
-	"github.com/shany-app/shany/services/feed-service/internal/fanout"
-	"github.com/shany-app/shany/services/feed-service/internal/store"
-	"github.com/shany-app/shany/services/pkg/breaker"
-	"github.com/shany-app/shany/services/pkg/log"
+	"github.com/ahmedselimmansor-ctrl/video-platform/services/feed-service/internal/fanout"
+	"github.com/ahmedselimmansor-ctrl/video-platform/services/feed-service/internal/store"
+	"github.com/ahmedselimmansor-ctrl/video-platform/services/pkg/breaker"
+	"github.com/ahmedselimmansor-ctrl/video-platform/services/pkg/log"
 )
 
 // Ranker scores and orders candidate items. recommendation-service implements

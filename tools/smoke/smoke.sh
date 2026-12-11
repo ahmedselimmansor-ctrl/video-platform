@@ -14,7 +14,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$ROOT"
 
-PG_DSN="${PG_DSN:-postgres://shany:shany@localhost:5432/shany_engagement}"
+PG_DSN="${PG_DSN:-postgres://video_platform:video_platform@localhost:5432/video_platform_engagement}"
 USER_ID="${USER_ID:-11111111-1111-4111-8111-111111111111}"
 OTHER_USER="${OTHER_USER:-22222222-2222-4222-8222-222222222222}"
 CHANNEL_ID="${CHANNEL_ID:-33333333-3333-4333-8333-333333333333}"
@@ -93,7 +93,7 @@ psql_run() {
     psql "$PG_DSN" -v ON_ERROR_STOP=1 -q "$@"
   else
     docker compose -f deploy/docker-compose.yml exec -T postgres \
-      psql -U shany -d shany_engagement -v ON_ERROR_STOP=1 -q "$@"
+      psql -U video_platform -d video_platform_engagement -v ON_ERROR_STOP=1 -q "$@"
   fi
 }
 

@@ -1,44 +1,44 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 
-namespace: shany
+namespace: video-platform
 
 resources:
   - ../../base
 
 configMapGenerator:
-  - name: shany-config
+  - name: video-platform-config
     behavior: merge
     literals:
       - environment=prod
-      - project_id=shany-prod
-      - bigtable_instance=shany-prod
-      - media_bucket_uri=gs://shany-media-prod
-      - uploads_bucket=shany-uploads-prod
-      - cors_origins=https://shany.app
-      - analytics_dataset=shany-prod.shany_analytics_prod
+      - project_id=video-platform-prod
+      - bigtable_instance=video-platform-prod
+      - media_bucket_uri=gs://video-platform-media-prod
+      - uploads_bucket=video-platform-uploads-prod
+      - cors_origins=https://video-platform.app
+      - analytics_dataset=video-platform-prod.video_platform_analytics_prod
 
 images:
-  - name: us-central1-docker.pkg.dev/PROJECT_ID/shany/api-gateway
-    newName: us-central1-docker.pkg.dev/shany-prod/shany/api-gateway
-  - name: us-central1-docker.pkg.dev/PROJECT_ID/shany/identity-service
-    newName: us-central1-docker.pkg.dev/shany-prod/shany/identity-service
-  - name: us-central1-docker.pkg.dev/PROJECT_ID/shany/video-service
-    newName: us-central1-docker.pkg.dev/shany-prod/shany/video-service
-  - name: us-central1-docker.pkg.dev/PROJECT_ID/shany/upload-service
-    newName: us-central1-docker.pkg.dev/shany-prod/shany/upload-service
-  - name: us-central1-docker.pkg.dev/PROJECT_ID/shany/transcode-service
-    newName: us-central1-docker.pkg.dev/shany-prod/shany/transcode-service
-  - name: us-central1-docker.pkg.dev/PROJECT_ID/shany/engagement-service
-    newName: us-central1-docker.pkg.dev/shany-prod/shany/engagement-service
-  - name: us-central1-docker.pkg.dev/PROJECT_ID/shany/feed-service
-    newName: us-central1-docker.pkg.dev/shany-prod/shany/feed-service
-  - name: us-central1-docker.pkg.dev/PROJECT_ID/shany/recommendation-service
-    newName: us-central1-docker.pkg.dev/shany-prod/shany/recommendation-service
-  - name: us-central1-docker.pkg.dev/PROJECT_ID/shany/search-service
-    newName: us-central1-docker.pkg.dev/shany-prod/shany/search-service
-  - name: us-central1-docker.pkg.dev/PROJECT_ID/shany/notification-service
-    newName: us-central1-docker.pkg.dev/shany-prod/shany/notification-service
+  - name: us-central1-docker.pkg.dev/PROJECT_ID/video-platform/api-gateway
+    newName: us-central1-docker.pkg.dev/video-platform-prod/video-platform/api-gateway
+  - name: us-central1-docker.pkg.dev/PROJECT_ID/video-platform/identity-service
+    newName: us-central1-docker.pkg.dev/video-platform-prod/video-platform/identity-service
+  - name: us-central1-docker.pkg.dev/PROJECT_ID/video-platform/video-service
+    newName: us-central1-docker.pkg.dev/video-platform-prod/video-platform/video-service
+  - name: us-central1-docker.pkg.dev/PROJECT_ID/video-platform/upload-service
+    newName: us-central1-docker.pkg.dev/video-platform-prod/video-platform/upload-service
+  - name: us-central1-docker.pkg.dev/PROJECT_ID/video-platform/transcode-service
+    newName: us-central1-docker.pkg.dev/video-platform-prod/video-platform/transcode-service
+  - name: us-central1-docker.pkg.dev/PROJECT_ID/video-platform/engagement-service
+    newName: us-central1-docker.pkg.dev/video-platform-prod/video-platform/engagement-service
+  - name: us-central1-docker.pkg.dev/PROJECT_ID/video-platform/feed-service
+    newName: us-central1-docker.pkg.dev/video-platform-prod/video-platform/feed-service
+  - name: us-central1-docker.pkg.dev/PROJECT_ID/video-platform/recommendation-service
+    newName: us-central1-docker.pkg.dev/video-platform-prod/video-platform/recommendation-service
+  - name: us-central1-docker.pkg.dev/PROJECT_ID/video-platform/search-service
+    newName: us-central1-docker.pkg.dev/video-platform-prod/video-platform/search-service
+  - name: us-central1-docker.pkg.dev/PROJECT_ID/video-platform/notification-service
+    newName: us-central1-docker.pkg.dev/video-platform-prod/video-platform/notification-service
 
 patches:
   # Higher floors in production. minReplicas is not a cost lever here — it is
@@ -71,7 +71,7 @@ replacements:
   # placeholder above never reaches a cluster.
   - source:
       kind: ConfigMap
-      name: shany-config
+      name: video-platform-config
       fieldPath: data.project_id
     targets:
       - select:

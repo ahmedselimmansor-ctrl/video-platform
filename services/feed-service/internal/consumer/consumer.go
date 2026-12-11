@@ -16,8 +16,8 @@ import (
 
 	"cloud.google.com/go/pubsub"
 
-	"github.com/shany-app/shany/services/feed-service/internal/fanout"
-	"github.com/shany-app/shany/services/pkg/log"
+	"github.com/ahmedselimmansor-ctrl/video-platform/services/feed-service/internal/fanout"
+	"github.com/ahmedselimmansor-ctrl/video-platform/services/pkg/log"
 )
 
 // Fanner is the subset of the service layer this consumer needs.

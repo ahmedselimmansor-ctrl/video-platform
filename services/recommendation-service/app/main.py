@@ -49,7 +49,7 @@ class Settings(BaseSettings):
     #: local runs and tests have no BigQuery, and the ranker falls back to its
     #: duration heuristic rather than the service refusing to start.
     watch_signals_enabled: bool = False
-    #: Fully-qualified dataset, e.g. shany-prod.shany_analytics_prod
+    #: Fully-qualified dataset, e.g. video-platform-prod.video_platform_analytics_prod
     watch_signals_dataset: str = ""
     #: Refresh interval. The data is a daily rollup, so refreshing faster buys
     #: nothing and costs a query.
@@ -130,7 +130,7 @@ def _build_refresher(signals: WatchSignals) -> tuple[object, SignalRefresher]:
 
 
 app = FastAPI(
-    title="Shany recommendation service",
+    title="Video Platform recommendation service",
     version="1.0.0",
     lifespan=lifespan,
     docs_url=None if settings.env == "prod" else "/docs",
@@ -243,7 +243,7 @@ async def problem_handler(request: Request, exc: HTTPException) -> JSONResponse:
         status_code=exc.status_code,
         media_type="application/problem+json",
         content={
-            "type": f"https://api.shany.app/errors/{_slug(exc.status_code)}",
+            "type": f"https://api.video-platform.app/errors/{_slug(exc.status_code)}",
             "title": exc.detail if isinstance(exc.detail, str) else "Request failed",
             "status": exc.status_code,
             "instance": str(request.url.path),

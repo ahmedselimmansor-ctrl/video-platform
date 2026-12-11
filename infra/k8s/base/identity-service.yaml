@@ -6,15 +6,15 @@ apiVersion: v1
 kind: ServiceAccount
 metadata:
   name: identity-service
-  namespace: shany
+  namespace: video-platform
   annotations:
-    iam.gke.io/gcp-service-account: shany-identity-service@PROJECT_ID.iam.gserviceaccount.com
+    iam.gke.io/gcp-service-account: video-platform-identity@PROJECT_ID.iam.gserviceaccount.com
 ---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: identity-service
-  namespace: shany
+  namespace: video-platform
   labels: { app: identity-service, tier: backend }
 spec:
   replicas: 3
@@ -40,25 +40,25 @@ spec:
             matchLabels: { app: identity-service }
       containers:
         - name: identity-service
-          image: us-central1-docker.pkg.dev/PROJECT_ID/shany/identity-service:latest
+          image: us-central1-docker.pkg.dev/PROJECT_ID/video-platform/identity-service:latest
           ports:
             - { name: http, containerPort: 8081 }
           env:
             - { name: HTTP_PORT, value: "8081" }
             - { name: LOG_FORMAT, value: json }
             - name: ENV
-              valueFrom: { configMapKeyRef: { name: shany-config, key: environment } }
+              valueFrom: { configMapKeyRef: { name: video-platform-config, key: environment } }
             - name: DATABASE_URL
-              valueFrom: { secretKeyRef: { name: shany-db, key: identity_url } }
+              valueFrom: { secretKeyRef: { name: video-platform-db, key: identity_url } }
             - name: REDIS_URL
-              valueFrom: { secretKeyRef: { name: shany-redis, key: url } }
+              valueFrom: { secretKeyRef: { name: video-platform-redis, key: url } }
             - { name: SPRING_PROFILES_ACTIVE, value: prod }
             # From Secret Manager via Workload Identity. No key file exists in
             # the image or the repository.
             - name: TOKEN_PRIVATE_KEY_PEM
-              valueFrom: { secretKeyRef: { name: shany-signing-key, key: private_pem } }
+              valueFrom: { secretKeyRef: { name: video-platform-signing-key, key: private_pem } }
             - name: TOKEN_PUBLIC_KEY_PEM
-              valueFrom: { secretKeyRef: { name: shany-signing-key, key: public_pem } }
+              valueFrom: { secretKeyRef: { name: video-platform-signing-key, key: public_pem } }
           resources:
             requests: { cpu: 500m, memory: 768Mi }
             limits: { memory: 1536Mi }
@@ -87,7 +87,7 @@ apiVersion: v1
 kind: Service
 metadata:
   name: identity-service
-  namespace: shany
+  namespace: video-platform
 spec:
   type: ClusterIP
   selector: { app: identity-service }
@@ -98,7 +98,7 @@ apiVersion: autoscaling/v2
 kind: HorizontalPodAutoscaler
 metadata:
   name: identity-service
-  namespace: shany
+  namespace: video-platform
 spec:
   scaleTargetRef: { apiVersion: apps/v1, kind: Deployment, name: identity-service }
   minReplicas: 3
@@ -124,7 +124,7 @@ apiVersion: policy/v1
 kind: PodDisruptionBudget
 metadata:
   name: identity-service
-  namespace: shany
+  namespace: video-platform
 spec:
   minAvailable: 66%
   selector:
@@ -134,7 +134,7 @@ apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
   name: identity-service
-  namespace: shany
+  namespace: video-platform
 spec:
   podSelector:
     matchLabels: { app: identity-service }

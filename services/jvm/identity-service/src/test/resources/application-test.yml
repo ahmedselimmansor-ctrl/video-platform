@@ -20,10 +20,10 @@ spring:
     redis:
       url: redis://localhost:6379
 
-shany:
+videoplatform:
   token:
-    issuer: https://test.shany.app
-    audience: shany-api-test
+    issuer: https://test.video-platform.app
+    audience: video-platform-api-test
     access-token-ttl: 15m
     refresh-token-ttl: 30d
     # No key configured, so KeyProvider generates an ephemeral pair per run.
@@ -31,4 +31,4 @@ shany:
 logging:
   level:
     root: warn
-    app.shany: debug
+    app.videoplatform: debug

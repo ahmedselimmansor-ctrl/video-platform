@@ -39,14 +39,14 @@ locals {
  * docs/adr/0002-premium-tier.md.
  */
 resource "google_compute_global_address" "anycast" {
-  name         = "shany-${var.environment}-vip"
+  name         = "video-platform-${var.environment}-vip"
   project      = var.project_id
   ip_version   = "IPV4"
   address_type = "EXTERNAL"
 }
 
 resource "google_compute_managed_ssl_certificate" "default" {
-  name    = "shany-${var.environment}-cert"
+  name    = "video-platform-${var.environment}-cert"
   project = var.project_id
 
   managed {
@@ -71,7 +71,7 @@ resource "google_compute_managed_ssl_certificate" "default" {
 resource "google_network_services_edge_cache_origin" "media" {
   provider = google-beta
 
-  name           = "shany-${var.environment}-media-origin"
+  name           = "video-platform-${var.environment}-media-origin"
   project        = var.project_id
   origin_address = "gs://${var.media_bucket}"
 
@@ -100,7 +100,7 @@ resource "google_network_services_edge_cache_keyset" "media" {
   count = local.signing_enabled ? 1 : 0
 
   project     = var.project_id
-  name        = "shany-media-keyset-${var.environment}"
+  name        = "video-platform-media-keyset-${var.environment}"
   description = "Validates signed playback URLs."
 
   validation_shared_keys {
@@ -113,14 +113,14 @@ resource "google_network_services_edge_cache_keyset" "media" {
 resource "google_network_services_edge_cache_service" "media" {
   provider = google-beta
 
-  name    = "shany-${var.environment}-media"
+  name    = "video-platform-${var.environment}-media"
   project = var.project_id
 
   require_tls = true
 
   routing {
     host_rule {
-      hosts        = ["cdn.shany.app"]
+      hosts        = ["cdn.video-platform.app"]
       path_matcher = "media"
     }
 
@@ -253,7 +253,7 @@ resource "google_network_services_edge_cache_service" "media" {
  * a rule for.
  */
 resource "google_compute_security_policy" "edge" {
-  name    = "shany-${var.environment}-armor"
+  name    = "video-platform-${var.environment}-armor"
   project = var.project_id
 
   adaptive_protection_config {

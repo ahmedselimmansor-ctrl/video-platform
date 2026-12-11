@@ -11,7 +11,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/shany-app/shany/services/feed-service/internal/fanout"
+	"github.com/ahmedselimmansor-ctrl/video-platform/services/feed-service/internal/fanout"
 )
 
 // Store combines the ports feed-service needs. Splitting them further would

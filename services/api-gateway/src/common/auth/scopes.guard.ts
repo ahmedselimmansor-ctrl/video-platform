@@ -8,7 +8,7 @@ import {
 import { Reflector } from '@nestjs/core';
 import type { Request } from 'express';
 
-export const SCOPES_KEY = 'shany:scopes';
+export const SCOPES_KEY = 'video-platform:scopes';
 
 /** Requires every listed scope. */
 export const RequireScopes = (...scopes: string[]) => SetMetadata(SCOPES_KEY, scopes);

@@ -1,4 +1,4 @@
-rootProject.name = "shany-jvm"
+rootProject.name = "video-platform-jvm"
 
 // identity-service and video-service share a toolchain, a dependency
 // catalogue, and the generated protobuf stubs, so they live in one Gradle

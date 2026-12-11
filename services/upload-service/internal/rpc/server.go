@@ -13,11 +13,11 @@ import (
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
-	commonv1 "github.com/shany-app/shany/services/pkg/gen/shany/common/v1"
-	uploadv1 "github.com/shany-app/shany/services/pkg/gen/shany/upload/v1"
-	"github.com/shany-app/shany/services/pkg/grpcx"
-	"github.com/shany-app/shany/services/upload-service/internal/domain"
-	"github.com/shany-app/shany/services/upload-service/internal/service"
+	commonv1 "github.com/ahmedselimmansor-ctrl/video-platform/services/pkg/gen/videoplatform/common/v1"
+	uploadv1 "github.com/ahmedselimmansor-ctrl/video-platform/services/pkg/gen/videoplatform/upload/v1"
+	"github.com/ahmedselimmansor-ctrl/video-platform/services/pkg/grpcx"
+	"github.com/ahmedselimmansor-ctrl/video-platform/services/upload-service/internal/domain"
+	"github.com/ahmedselimmansor-ctrl/video-platform/services/upload-service/internal/service"
 )
 
 type Server struct {

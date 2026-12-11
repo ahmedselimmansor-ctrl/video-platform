@@ -20,7 +20,7 @@ export function SiteHeader() {
     <header className="sticky top-0 z-40 border-b border-border bg-background/95 backdrop-blur">
       <div className="mx-auto flex w-full max-w-[1600px] items-center gap-4 px-4 py-3">
         <Link href="/" className="shrink-0 text-lg font-semibold tracking-tight">
-          Shany
+          Video Platform
         </Link>
 
         <form

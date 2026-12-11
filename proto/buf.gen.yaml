@@ -4,7 +4,7 @@ managed:
   enabled: true
   override:
     - file_option: go_package_prefix
-      value: github.com/shany-app/shany/services/pkg/gen
+      value: github.com/ahmedselimmansor-ctrl/video-platform/services/pkg/gen
 
 plugins:
   # ---- Go (upload, transcode, engagement, feed) ----

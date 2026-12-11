@@ -9,9 +9,9 @@ import (
 	"log/slog"
 	"time"
 
-	"github.com/shany-app/shany/services/engagement-service/internal/domain"
-	"github.com/shany-app/shany/services/engagement-service/internal/store"
-	"github.com/shany-app/shany/services/pkg/log"
+	"github.com/ahmedselimmansor-ctrl/video-platform/services/engagement-service/internal/domain"
+	"github.com/ahmedselimmansor-ctrl/video-platform/services/engagement-service/internal/store"
+	"github.com/ahmedselimmansor-ctrl/video-platform/services/pkg/log"
 )
 
 // DedupWindow bounds how long an event ID is remembered. It has to exceed the

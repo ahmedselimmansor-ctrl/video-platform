@@ -34,7 +34,7 @@ piece.
 
 ## REST (public)
 
-Base: `https://api.shany.app/v1` · Auth: `Authorization: Bearer <access_token>`
+Base: `https://api.video-platform.app/v1` · Auth: `Authorization: Bearer <access_token>`
 
 ### Conventions
 
@@ -52,7 +52,7 @@ Base: `https://api.shany.app/v1` · Auth: `Authorization: Bearer <access_token>`
 
 ```json
 {
-  "type": "https://api.shany.app/errors/quota-exceeded",
+  "type": "https://api.video-platform.app/errors/quota-exceeded",
   "title": "Upload quota exceeded",
   "status": 429,
   "detail": "You have used 10 of 10 uploads in the last hour.",
@@ -151,16 +151,16 @@ WS /v1/ws        Authorization via ?token= (first frame) then heartbeat every 30
 
 ## gRPC (internal)
 
-Packages under `shany.*.v1`, defined in [`proto/`](../proto). Never exposed outside the
+Packages under `videoplatform.*.v1`, defined in [`proto/`](../proto). Never exposed outside the
 mesh; mTLS enforced by the service mesh in `STRICT` mode.
 
 | Service | RPCs |
 |---|---|
-| `shany.identity.v1.IdentityService` | `ValidateToken`, `GetUser`, `BatchGetUsers`, `CheckPermission` |
-| `shany.video.v1.VideoService` | `GetVideo`, `BatchGetVideos`, `UpdateVideoStatus`, `ListChannelVideos` |
-| `shany.upload.v1.UploadService` | `CreateUploadSession`, `GetUploadSession`, `CompleteUpload` |
-| `shany.engagement.v1.EngagementService` | `GetCounters`, `BatchGetCounters`, `RecordView`, `SetReaction`, `GetWatchProgress` |
-| `shany.feed.v1.FeedService` | `GetHomeFeed` (server-streaming), `GetSubscriptionFeed`, `FanOut` |
+| `videoplatform.identity.v1.IdentityService` | `ValidateToken`, `GetUser`, `BatchGetUsers`, `CheckPermission` |
+| `videoplatform.video.v1.VideoService` | `GetVideo`, `BatchGetVideos`, `UpdateVideoStatus`, `ListChannelVideos` |
+| `videoplatform.upload.v1.UploadService` | `CreateUploadSession`, `GetUploadSession`, `CompleteUpload` |
+| `videoplatform.engagement.v1.EngagementService` | `GetCounters`, `BatchGetCounters`, `RecordView`, `SetReaction`, `GetWatchProgress` |
+| `videoplatform.feed.v1.FeedService` | `GetHomeFeed` (server-streaming), `GetSubscriptionFeed`, `FanOut` |
 
 ### Cross-cutting metadata
 
@@ -216,7 +216,7 @@ doing work whose result will be discarded.
 build time, so a stale checked-in stub can never disagree with the contract.
 
 The HTTP clients are **not** generated. `web/src/lib/api/queries.ts` and
-`mobile/app/src/main/java/app/shany/data/api/ShanyApi.kt` are written by hand against the OpenAPI document the
+`mobile/app/src/main/java/app/videoplatform/data/api/VideoPlatformApi.kt` are written by hand against the OpenAPI document the
 gateway publishes at `/docs`. Generating them from that document is the obvious next step
 and is not done — so today a gateway change that breaks a client is caught by review and
 by the smoke test, not by a failing build.

@@ -8,12 +8,12 @@
 apiVersion: monitoring.googleapis.com/v1
 kind: PodMonitoring
 metadata:
-  name: shany-services
-  namespace: shany
+  name: video-platform-services
+  namespace: video-platform
 spec:
   selector:
     matchLabels:
-      app.kubernetes.io/part-of: shany
+      app.kubernetes.io/part-of: video-platform
 
   endpoints:
     - port: http
@@ -39,11 +39,11 @@ spec:
 apiVersion: monitoring.googleapis.com/v1
 kind: Rules
 metadata:
-  name: shany-autoscaling
-  namespace: shany
+  name: video-platform-autoscaling
+  namespace: video-platform
 spec:
   groups:
-    - name: shany-autoscaling
+    - name: video-platform-autoscaling
       # Matches the scrape interval: evaluating faster only recomputes the same
       # samples.
       interval: 15s

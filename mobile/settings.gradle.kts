@@ -22,5 +22,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "Shany"
+rootProject.name = "Video Platform"
 include(":app")

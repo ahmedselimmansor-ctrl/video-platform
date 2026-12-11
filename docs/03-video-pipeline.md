@@ -11,7 +11,7 @@ From the creator pressing "upload" to a viewer seeing the first frame.
      │ 4. PUT bytes directly (chunked, resumable) 
      ▼
  ┌──────────────────┐  5. object.finalize   ┌──────────┐
- │ GCS: shany-uploads│─────────Eventarc────▶│ Pub/Sub  │
+ │ GCS: video-platform-uploads│─────────Eventarc────▶│ Pub/Sub  │
  └──────────────────┘                       └────┬─────┘
                                                  │ 6. video.uploaded
                                      ┌───────────▼────────────┐
@@ -24,7 +24,7 @@ From the creator pressing "upload" to a viewer seeing the first frame.
                                      └───────────┬────────────┘
                                      8. renditions + manifests
                                      ┌───────────▼────────────┐
-                                     │  GCS: shany-media      │
+                                     │  GCS: video-platform-media      │
                                      └───────────┬────────────┘
                             9. video.transcoded  │
               ┌──────────────────────────────────┴─────────────────────┐
@@ -151,7 +151,7 @@ and is the single place that decides encoding parameters.
 ### Outputs
 
 ```
-gs://shany-media/{video_id}/
+gs://video-platform-media/{video_id}/
   master.m3u8          HLS multivariant manifest
   manifest.mpd         DASH manifest
   hls/{rendition}/

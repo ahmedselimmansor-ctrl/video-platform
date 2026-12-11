@@ -4,7 +4,7 @@ variable "environment" { type = string }
 variable "labels" { type = map(string) }
 
 resource "google_compute_network" "main" {
-  name    = "shany-${var.environment}"
+  name    = "video-platform-${var.environment}"
   project = var.project_id
 
   # Custom subnets, not auto: auto mode creates a subnet in every region with
@@ -14,7 +14,7 @@ resource "google_compute_network" "main" {
 }
 
 resource "google_compute_subnetwork" "main" {
-  name    = "shany-${var.environment}-${var.region}"
+  name    = "video-platform-${var.environment}-${var.region}"
   project = var.project_id
   region  = var.region
   network = google_compute_network.main.id
@@ -53,14 +53,14 @@ resource "google_compute_subnetwork" "main" {
  * cluster cannot pull an image from anywhere outside Artifact Registry.
  */
 resource "google_compute_router" "main" {
-  name    = "shany-${var.environment}-router"
+  name    = "video-platform-${var.environment}-router"
   project = var.project_id
   region  = var.region
   network = google_compute_network.main.id
 }
 
 resource "google_compute_router_nat" "main" {
-  name    = "shany-${var.environment}-nat"
+  name    = "video-platform-${var.environment}-nat"
   project = var.project_id
   region  = var.region
   router  = google_compute_router.main.name
@@ -98,7 +98,7 @@ resource "google_compute_router_nat" "main" {
  */
 resource "google_compute_global_address" "private_service_access" {
   project       = var.project_id
-  name          = "shany-${var.environment}-psa"
+  name          = "video-platform-${var.environment}-psa"
   purpose       = "VPC_PEERING"
   address_type  = "INTERNAL"
   address       = "10.90.0.0"
@@ -119,7 +119,7 @@ resource "google_service_networking_connection" "private_service_access" {
 # Default-deny egress, with an explicit allowlist. A compromised pod should not
 # be able to reach an arbitrary host on the internet.
 resource "google_compute_firewall" "deny_egress_default" {
-  name      = "shany-${var.environment}-deny-egress"
+  name      = "video-platform-${var.environment}-deny-egress"
   project   = var.project_id
   network   = google_compute_network.main.name
   direction = "EGRESS"
@@ -131,7 +131,7 @@ resource "google_compute_firewall" "deny_egress_default" {
 }
 
 resource "google_compute_firewall" "allow_egress_google" {
-  name      = "shany-${var.environment}-allow-egress-google"
+  name      = "video-platform-${var.environment}-allow-egress-google"
   project   = var.project_id
   network   = google_compute_network.main.name
   direction = "EGRESS"
@@ -154,7 +154,7 @@ resource "google_compute_firewall" "allow_egress_google" {
 # instances would be reachable by route and unreachable by policy, which
 # presents as a connection timeout rather than anything that names a firewall.
 resource "google_compute_firewall" "allow_egress_data_tier" {
-  name      = "shany-${var.environment}-allow-egress-data"
+  name      = "video-platform-${var.environment}-allow-egress-data"
   project   = var.project_id
   network   = google_compute_network.main.name
   direction = "EGRESS"

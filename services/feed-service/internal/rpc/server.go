@@ -8,11 +8,11 @@ import (
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
-	"github.com/shany-app/shany/services/feed-service/internal/fanout"
-	"github.com/shany-app/shany/services/feed-service/internal/service"
-	commonv1 "github.com/shany-app/shany/services/pkg/gen/shany/common/v1"
-	feedv1 "github.com/shany-app/shany/services/pkg/gen/shany/feed/v1"
-	"github.com/shany-app/shany/services/pkg/grpcx"
+	"github.com/ahmedselimmansor-ctrl/video-platform/services/feed-service/internal/fanout"
+	"github.com/ahmedselimmansor-ctrl/video-platform/services/feed-service/internal/service"
+	commonv1 "github.com/ahmedselimmansor-ctrl/video-platform/services/pkg/gen/videoplatform/common/v1"
+	feedv1 "github.com/ahmedselimmansor-ctrl/video-platform/services/pkg/gen/videoplatform/feed/v1"
+	"github.com/ahmedselimmansor-ctrl/video-platform/services/pkg/grpcx"
 )
 
 type Server struct {

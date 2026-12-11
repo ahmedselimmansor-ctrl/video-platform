@@ -31,7 +31,7 @@ ENV PATH="/opt/venv/bin:$PATH" \
     PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1
 
-RUN useradd --system --uid 65532 --no-create-home shany
+RUN useradd --system --uid 65532 --no-create-home videoplatform
 
 # The venv already contains the installed package, so there is no second copy
 # of the source to keep in sync.

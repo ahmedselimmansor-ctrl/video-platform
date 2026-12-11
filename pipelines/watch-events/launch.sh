@@ -17,9 +17,9 @@ if [[ -z "$PROJECT_ID" ]]; then
   exit 2
 fi
 
-DATASET="shany_analytics_${ENVIRONMENT}"
+DATASET="video_platform_analytics_${ENVIRONMENT}"
 BUCKET="${PROJECT_ID}-dataflow-${ENVIRONMENT}"
-SERVICE_ACCOUNT="shany-dataflow-${ENVIRONMENT}@${PROJECT_ID}.iam.gserviceaccount.com"
+SERVICE_ACCOUNT="video-platform-dataflow-${ENVIRONMENT}@${PROJECT_ID}.iam.gserviceaccount.com"
 JOB_NAME="watch-events-${ENVIRONMENT}"
 
 args=(
@@ -39,8 +39,8 @@ args=(
   # provisions. An external IP per worker would be both a cost and a needlessly
   # wide surface for a job that only talks to Google APIs.
   --no_use_public_ips
-  --network="shany-${ENVIRONMENT}"
-  --subnetwork="regions/${REGION}/subnetworks/shany-${ENVIRONMENT}"
+  --network="video-platform-${ENVIRONMENT}"
+  --subnetwork="regions/${REGION}/subnetworks/video-platform-${ENVIRONMENT}"
 
   # Streaming Engine moves shuffle and state off the workers, which is what
   # makes autoscaling actually shed capacity when the backlog drains — without

@@ -9,21 +9,21 @@
 -- having a production service account is not an error.
 DO $$
 BEGIN
-    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'shany_video_ro') THEN
-        RAISE NOTICE 'role shany_video_ro not present, skipping read-only grants';
+    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'video_platform_video_ro') THEN
+        RAISE NOTICE 'role video_platform_video_ro not present, skipping read-only grants';
         RETURN;
     END IF;
 
     EXECUTE 'GRANT CONNECT ON DATABASE ' || quote_ident(current_database())
-            || ' TO shany_video_ro';
-    GRANT USAGE ON SCHEMA public TO shany_video_ro;
-    GRANT SELECT ON ALL TABLES IN SCHEMA public TO shany_video_ro;
+            || ' TO video_platform_video_ro';
+    GRANT USAGE ON SCHEMA public TO video_platform_video_ro;
+    GRANT SELECT ON ALL TABLES IN SCHEMA public TO video_platform_video_ro;
 
     -- Without this, every table a later migration adds is invisible to
     -- search-service until someone remembers to re-grant. The failure shows up
     -- as an empty search index rather than an error, which is the kind of bug
     -- that survives for months.
     ALTER DEFAULT PRIVILEGES IN SCHEMA public
-        GRANT SELECT ON TABLES TO shany_video_ro;
+        GRANT SELECT ON TABLES TO video_platform_video_ro;
 END
 $$;

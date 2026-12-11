@@ -4,23 +4,23 @@
 # emulators from docker-compose, so the local run exercises the same client
 # libraries and code paths as production.
 
-gateway: cd services/api-gateway && HTTP_PORT=3000 REDIS_URL=redis://localhost:6379 TOKEN_ISSUER=https://api.shany.app TOKEN_AUDIENCE=shany-api JWKS_URL=http://localhost:8081/v1/auth/.well-known/jwks.json npm run dev
+gateway: cd services/api-gateway && HTTP_PORT=3000 REDIS_URL=redis://localhost:6379 TOKEN_ISSUER=https://api.video-platform.app TOKEN_AUDIENCE=video-platform-api JWKS_URL=http://localhost:8081/v1/auth/.well-known/jwks.json npm run dev
 
-upload: cd services/upload-service && HTTP_PORT=8083 GRPC_PORT=9083 DATABASE_URL=postgres://shany:shany@localhost:5432/shany_upload UPLOAD_BUCKET=shany-uploads-dev STORAGE_BASE_URL=http://localhost:4443 STORAGE_ANONYMOUS=true go run ./cmd/server
+upload: cd services/upload-service && HTTP_PORT=8083 GRPC_PORT=9083 DATABASE_URL=postgres://video_platform:video_platform@localhost:5432/video_platform_upload UPLOAD_BUCKET=video-platform-uploads-dev STORAGE_BASE_URL=http://localhost:4443 STORAGE_ANONYMOUS=true go run ./cmd/server
 
-transcode: cd services/transcode-service && HTTP_PORT=8084 GCP_PROJECT_ID=shany-local DATABASE_URL=postgres://shany:shany@localhost:5432/shany_transcode PUBSUB_EMULATOR_HOST=localhost:8087 MEDIA_BUCKET_URI=gs://shany-media-dev go run ./cmd/server
+transcode: cd services/transcode-service && HTTP_PORT=8084 GCP_PROJECT_ID=video-platform-local DATABASE_URL=postgres://video_platform:video_platform@localhost:5432/video_platform_transcode PUBSUB_EMULATOR_HOST=localhost:8087 MEDIA_BUCKET_URI=gs://video-platform-media-dev go run ./cmd/server
 
 # DATABASE_URL is for comments, which are relational and live in Postgres.
 # Counters, reactions and watch history go to Bigtable.
-engagement: cd services/engagement-service && HTTP_PORT=8085 GRPC_PORT=9085 GCP_PROJECT_ID=shany-local BIGTABLE_INSTANCE=shany-dev BIGTABLE_EMULATOR_HOST=localhost:8086 DATABASE_URL=postgres://shany:shany@localhost:5432/shany_engagement go run ./cmd/server
+engagement: cd services/engagement-service && HTTP_PORT=8085 GRPC_PORT=9085 GCP_PROJECT_ID=video-platform-local BIGTABLE_INSTANCE=video-platform-dev BIGTABLE_EMULATOR_HOST=localhost:8086 DATABASE_URL=postgres://video_platform:video_platform@localhost:5432/video_platform_engagement go run ./cmd/server
 
 feed: cd services/feed-service && HTTP_PORT=8086 GRPC_PORT=9086 FEED_FANOUT_THRESHOLD=1000 go run ./cmd/server
 
 recommendation: cd services/recommendation-service && uvicorn app.main:app --port 8087 --reload
 
-search: cd services/search-service && DATABASE_URL=postgresql://shany:shany@localhost:5432/shany_video uvicorn app.main:app --port 8088 --reload
+search: cd services/search-service && DATABASE_URL=postgresql://video_platform:video_platform@localhost:5432/video_platform_video uvicorn app.main:app --port 8088 --reload
 
-notification: cd services/notification-service && HTTP_PORT=8089 GCP_PROJECT_ID=shany-local PUBSUB_EMULATOR_HOST=localhost:8087 REDIS_URL=redis://localhost:6379 TOKEN_ISSUER=https://api.shany.app TOKEN_AUDIENCE=shany-api JWKS_URL=http://localhost:8081/v1/auth/.well-known/jwks.json npm run dev
+notification: cd services/notification-service && HTTP_PORT=8089 GCP_PROJECT_ID=video-platform-local PUBSUB_EMULATOR_HOST=localhost:8087 REDIS_URL=redis://localhost:6379 TOKEN_ISSUER=https://api.video-platform.app TOKEN_AUDIENCE=video-platform-api JWKS_URL=http://localhost:8081/v1/auth/.well-known/jwks.json npm run dev
 
 identity: cd services/jvm && ./gradlew :identity-service:bootRun --args='--spring.profiles.active=dev'
 

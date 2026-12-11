@@ -9,14 +9,14 @@ variable "workload_service_accounts" {
 }
 
 # The registry `make push` targets and GKE pulls from.
-resource "google_artifact_registry_repository" "shany" {
+resource "google_artifact_registry_repository" "videoplatform" {
   provider = google-beta
 
   project       = var.project_id
   location      = var.region
-  repository_id = "shany"
+  repository_id = "video-platform"
   format        = "DOCKER"
-  description   = "Container images for the Shany platform."
+  description   = "Container images for the Video Platform."
 
   docker_config {
     # Tags stay mutable so `:latest` works during development. Production
@@ -57,12 +57,12 @@ resource "google_artifact_registry_repository_iam_member" "pullers" {
   for_each = var.workload_service_accounts
 
   project    = var.project_id
-  location   = google_artifact_registry_repository.shany.location
-  repository = google_artifact_registry_repository.shany.name
+  location   = google_artifact_registry_repository.videoplatform.location
+  repository = google_artifact_registry_repository.videoplatform.name
   role       = "roles/artifactregistry.reader"
   member     = "serviceAccount:${each.value}"
 }
 
 output "repository_url" {
-  value = "${var.region}-docker.pkg.dev/${var.project_id}/${google_artifact_registry_repository.shany.repository_id}"
+  value = "${var.region}-docker.pkg.dev/${var.project_id}/${google_artifact_registry_repository.videoplatform.repository_id}"
 }

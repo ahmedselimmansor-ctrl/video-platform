@@ -22,12 +22,12 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"golang.org/x/oauth2/google"
 
-	"github.com/shany-app/shany/services/pkg/config"
-	"github.com/shany-app/shany/services/pkg/httpx"
-	"github.com/shany-app/shany/services/pkg/log"
-	"github.com/shany-app/shany/services/pkg/metrics"
-	"github.com/shany-app/shany/services/transcode-service/internal/adapters"
-	"github.com/shany-app/shany/services/transcode-service/internal/pipeline"
+	"github.com/ahmedselimmansor-ctrl/video-platform/services/pkg/config"
+	"github.com/ahmedselimmansor-ctrl/video-platform/services/pkg/httpx"
+	"github.com/ahmedselimmansor-ctrl/video-platform/services/pkg/log"
+	"github.com/ahmedselimmansor-ctrl/video-platform/services/pkg/metrics"
+	"github.com/ahmedselimmansor-ctrl/video-platform/services/transcode-service/internal/adapters"
+	"github.com/ahmedselimmansor-ctrl/video-platform/services/transcode-service/internal/pipeline"
 )
 
 func main() {
@@ -85,7 +85,7 @@ func run() error {
 		adapters.NewPostgresStore(pool),
 		adapters.NewPostgresSessionVerifier(pool),
 		publisher,
-		pipeline.Options{OutputRoot: config.String("MEDIA_BUCKET_URI", "gs://shany-media")},
+		pipeline.Options{OutputRoot: config.String("MEDIA_BUCKET_URI", "gs://video-platform-media")},
 	)
 
 	// No request metrics — this service serves no routes; it pulls its own

@@ -5,15 +5,15 @@ apiVersion: v1
 kind: ServiceAccount
 metadata:
   name: video-service
-  namespace: shany
+  namespace: video-platform
   annotations:
-    iam.gke.io/gcp-service-account: shany-video-service@PROJECT_ID.iam.gserviceaccount.com
+    iam.gke.io/gcp-service-account: video-platform-video@PROJECT_ID.iam.gserviceaccount.com
 ---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: video-service
-  namespace: shany
+  namespace: video-platform
   labels: { app: video-service, tier: backend }
 spec:
   replicas: 3
@@ -39,30 +39,30 @@ spec:
             matchLabels: { app: video-service }
       containers:
         - name: video-service
-          image: us-central1-docker.pkg.dev/PROJECT_ID/shany/video-service:latest
+          image: us-central1-docker.pkg.dev/PROJECT_ID/video-platform/video-service:latest
           ports:
             - { name: http, containerPort: 8082 }
           env:
             - { name: HTTP_PORT, value: "8082" }
             - { name: LOG_FORMAT, value: json }
             - name: ENV
-              valueFrom: { configMapKeyRef: { name: shany-config, key: environment } }
+              valueFrom: { configMapKeyRef: { name: video-platform-config, key: environment } }
             - name: DATABASE_URL
-              valueFrom: { secretKeyRef: { name: shany-db, key: video_url } }
+              valueFrom: { secretKeyRef: { name: video-platform-db, key: video_url } }
             - name: REDIS_URL
-              valueFrom: { secretKeyRef: { name: shany-redis, key: url } }
+              valueFrom: { secretKeyRef: { name: video-platform-redis, key: url } }
             - { name: SPRING_PROFILES_ACTIVE, value: prod }
             - name: CDN_BASE_URL
-              valueFrom: { configMapKeyRef: { name: shany-config, key: cdn_base_url } }
+              valueFrom: { configMapKeyRef: { name: video-platform-config, key: cdn_base_url } }
             - name: CDN_SIGNING_KEY
-              valueFrom: { secretKeyRef: { name: shany-cdn, key: signing_key } }
+              valueFrom: { secretKeyRef: { name: video-platform-cdn, key: signing_key } }
 
             # The transcode callback path. Without this consumer a video
             # encodes successfully, the manifests land in the bucket, and the
             # row stays `processing` forever with nothing in any log to say
             # why — the one incident in the runbook no code path could reach.
             - name: GCP_PROJECT_ID
-              valueFrom: { configMapKeyRef: { name: shany-config, key: project_id } }
+              valueFrom: { configMapKeyRef: { name: video-platform-config, key: project_id } }
             - { name: MESSAGING_ENABLED, value: "true" }
             - { name: SUB_VIDEO_TRANSCODED, value: video-transcoded-video-sub }
             # Announced once a video is playable; feed-service fans out from it.
@@ -95,7 +95,7 @@ apiVersion: v1
 kind: Service
 metadata:
   name: video-service
-  namespace: shany
+  namespace: video-platform
 spec:
   type: ClusterIP
   selector: { app: video-service }
@@ -106,7 +106,7 @@ apiVersion: autoscaling/v2
 kind: HorizontalPodAutoscaler
 metadata:
   name: video-service
-  namespace: shany
+  namespace: video-platform
 spec:
   scaleTargetRef: { apiVersion: apps/v1, kind: Deployment, name: video-service }
   minReplicas: 3
@@ -132,7 +132,7 @@ apiVersion: policy/v1
 kind: PodDisruptionBudget
 metadata:
   name: video-service
-  namespace: shany
+  namespace: video-platform
 spec:
   minAvailable: 66%
   selector:
@@ -142,7 +142,7 @@ apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
   name: video-service
-  namespace: shany
+  namespace: video-platform
 spec:
   podSelector:
     matchLabels: { app: video-service }

@@ -19,8 +19,8 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"golang.org/x/oauth2"
 
-	"github.com/shany-app/shany/services/transcode-service/internal/ladder"
-	"github.com/shany-app/shany/services/transcode-service/internal/pipeline"
+	"github.com/ahmedselimmansor-ctrl/video-platform/services/transcode-service/internal/ladder"
+	"github.com/ahmedselimmansor-ctrl/video-platform/services/transcode-service/internal/pipeline"
 )
 
 // ---- Transcoder API ----

@@ -10,10 +10,10 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/shany-app/shany/services/feed-service/internal/fanout"
-	"github.com/shany-app/shany/services/feed-service/internal/service"
-	"github.com/shany-app/shany/services/pkg/httpx"
-	"github.com/shany-app/shany/services/pkg/problem"
+	"github.com/ahmedselimmansor-ctrl/video-platform/services/feed-service/internal/fanout"
+	"github.com/ahmedselimmansor-ctrl/video-platform/services/feed-service/internal/service"
+	"github.com/ahmedselimmansor-ctrl/video-platform/services/pkg/httpx"
+	"github.com/ahmedselimmansor-ctrl/video-platform/services/pkg/problem"
 )
 
 type Handler struct {

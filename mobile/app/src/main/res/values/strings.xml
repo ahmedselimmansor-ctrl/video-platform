@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Shany</string>
+    <string name="app_name">Video Platform</string>
     <string name="upload_notification_channel">Uploads</string>
     <string name="upload_in_progress">Uploading video…</string>
     <string name="upload_failed">Upload failed</string>

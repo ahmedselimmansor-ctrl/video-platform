@@ -1,4 +1,4 @@
-module github.com/shany-app/shany/services/feed-service
+module github.com/ahmedselimmansor-ctrl/video-platform/services/feed-service
 
 go 1.25.0
 

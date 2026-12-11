@@ -191,9 +191,9 @@ jobs:
       postgres:
         image: postgres:17-alpine
         env:
-          POSTGRES_USER: shany
-          POSTGRES_PASSWORD: shany
-          POSTGRES_DB: shany_test
+          POSTGRES_USER: video_platform
+          POSTGRES_PASSWORD: video_platform
+          POSTGRES_DB: video_platform_test
         ports: ['5432:5432']
         options: >-
           --health-cmd pg_isready
@@ -215,7 +215,7 @@ jobs:
       # src/main/resources/db/migration and are missed by a */migrations/* glob.
       - name: Apply migrations in dependency order
         env:
-          PGPASSWORD: shany
+          PGPASSWORD: video_platform
         run: |
           set -euo pipefail
           cat > /tmp/migration-order <<'ORDER'
@@ -231,7 +231,7 @@ jobs:
           while read -r file; do
             [ -n "$file" ] || continue
             echo "==> $file"
-            psql -h localhost -U shany -d shany_test -v ON_ERROR_STOP=1 -f "$file"
+            psql -h localhost -U video_platform -d video_platform_test -v ON_ERROR_STOP=1 -f "$file"
           done < /tmp/migration-order
 
       # Catches a migration that was added but never wired into the order above,
@@ -257,7 +257,7 @@ jobs:
       # rejects duplicate relations.
       - name: Re-apply self-managed migrations to prove idempotency
         env:
-          PGPASSWORD: shany
+          PGPASSWORD: video_platform
         run: |
           set -euo pipefail
           while read -r file; do
@@ -265,7 +265,7 @@ jobs:
             case "$file" in
               */db/migration/*) continue ;;  # Flyway-managed, version-tracked
             esac
-            psql -h localhost -U shany -d shany_test -v ON_ERROR_STOP=1 -f "$file"
+            psql -h localhost -U video_platform -d video_platform_test -v ON_ERROR_STOP=1 -f "$file"
           done < /tmp/migration-order
 
   # Runs the services and drives the paths the gateway actually calls.
@@ -281,9 +281,9 @@ jobs:
       postgres:
         image: postgres:17-alpine
         env:
-          POSTGRES_USER: shany
-          POSTGRES_PASSWORD: shany
-          POSTGRES_DB: shany_engagement
+          POSTGRES_USER: video_platform
+          POSTGRES_PASSWORD: video_platform
+          POSTGRES_DB: video_platform_engagement
         ports: ['5432:5432']
         options: >-
           --health-cmd pg_isready
@@ -313,7 +313,7 @@ jobs:
           # The script normally shells into the compose container; in CI
           # Postgres is a service container reachable directly.
           SMOKE_PSQL_MODE: direct
-          PG_DSN: postgres://shany:shany@localhost:5432/shany_engagement
+          PG_DSN: postgres://video_platform:video_platform@localhost:5432/video_platform_engagement
 
       - name: Service logs on failure
         if: failure()
@@ -555,20 +555,20 @@ jobs:
         run: |
           set -euo pipefail
           for svc in upload-service engagement-service feed-service; do
-            docker build -f services/Dockerfile.go --build-arg SERVICE=$svc -t shany/$svc:ci .
+            docker build -f services/Dockerfile.go --build-arg SERVICE=$svc -t video-platform/$svc:ci .
           done
           # transcode-service needs ffprobe, so it has its own Dockerfile.
-          docker build -f services/transcode-service/Dockerfile -t shany/transcode-service:ci .
+          docker build -f services/transcode-service/Dockerfile -t video-platform/transcode-service:ci .
 
       - name: Build Node image
-        run: docker build -f services/api-gateway/Dockerfile --build-arg SERVICE=api-gateway -t shany/api-gateway:ci .
+        run: docker build -f services/api-gateway/Dockerfile --build-arg SERVICE=api-gateway -t video-platform/api-gateway:ci .
 
       - name: Build Python images
         run: |
           set -euo pipefail
           for svc in recommendation-service search-service; do
-            docker build -f services/Dockerfile.python --build-arg SERVICE=$svc -t shany/$svc:ci .
+            docker build -f services/Dockerfile.python --build-arg SERVICE=$svc -t video-platform/$svc:ci .
           done
 
       - name: Build web image
-        run: docker build -f web/Dockerfile -t shany/web:ci .
+        run: docker build -f web/Dockerfile -t video-platform/web:ci .

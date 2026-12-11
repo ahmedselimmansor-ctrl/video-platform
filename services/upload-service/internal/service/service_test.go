@@ -7,9 +7,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/shany-app/shany/services/upload-service/internal/domain"
-	"github.com/shany-app/shany/services/upload-service/internal/repo"
-	"github.com/shany-app/shany/services/upload-service/internal/storage"
+	"github.com/ahmedselimmansor-ctrl/video-platform/services/upload-service/internal/domain"
+	"github.com/ahmedselimmansor-ctrl/video-platform/services/upload-service/internal/repo"
+	"github.com/ahmedselimmansor-ctrl/video-platform/services/upload-service/internal/storage"
 )
 
 func newService(t *testing.T) (*Service, *repo.Memory, *storage.Memory, *time.Time) {

@@ -16,10 +16,10 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
-	"github.com/shany-app/shany/services/pkg/log"
+	"github.com/ahmedselimmansor-ctrl/video-platform/services/pkg/log"
 )
 
-const baseTypeURI = "https://api.shany.app/errors/"
+const baseTypeURI = "https://api.video-platform.app/errors/"
 
 // Problem is the wire representation. It implements error so it can be returned
 // directly from handlers.

@@ -3,15 +3,15 @@ apiVersion: v1
 kind: ServiceAccount
 metadata:
   name: feed-service
-  namespace: shany
+  namespace: video-platform
   annotations:
-    iam.gke.io/gcp-service-account: shany-feed-service@PROJECT_ID.iam.gserviceaccount.com
+    iam.gke.io/gcp-service-account: video-platform-feed@PROJECT_ID.iam.gserviceaccount.com
 ---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: feed-service
-  namespace: shany
+  namespace: video-platform
   labels: { app: feed-service, tier: backend }
 spec:
   replicas: 3
@@ -37,7 +37,7 @@ spec:
             matchLabels: { app: feed-service }
       containers:
         - name: feed-service
-          image: us-central1-docker.pkg.dev/PROJECT_ID/shany/feed-service:latest
+          image: us-central1-docker.pkg.dev/PROJECT_ID/video-platform/feed-service:latest
           ports:
             - { name: http, containerPort: 8086 }
             - { name: grpc, containerPort: 9086 }
@@ -46,11 +46,11 @@ spec:
             - { name: GRPC_PORT, value: "9086" }
             - { name: LOG_FORMAT, value: json }
             - name: ENV
-              valueFrom: { configMapKeyRef: { name: shany-config, key: environment } }
+              valueFrom: { configMapKeyRef: { name: video-platform-config, key: environment } }
             - name: GCP_PROJECT_ID
-              valueFrom: { configMapKeyRef: { name: shany-config, key: project_id } }
+              valueFrom: { configMapKeyRef: { name: video-platform-config, key: project_id } }
             - name: BIGTABLE_INSTANCE
-              valueFrom: { configMapKeyRef: { name: shany-config, key: bigtable_instance } }
+              valueFrom: { configMapKeyRef: { name: video-platform-config, key: bigtable_instance } }
             # Above this many subscribers a channel switches to read-time
             # fan-out. Tunable without a rebuild — see docs/02-data-model.md.
             - { name: FEED_FANOUT_THRESHOLD, value: "100000" }
@@ -91,7 +91,7 @@ apiVersion: v1
 kind: Service
 metadata:
   name: feed-service
-  namespace: shany
+  namespace: video-platform
 spec:
   type: ClusterIP
   selector: { app: feed-service }
@@ -103,7 +103,7 @@ apiVersion: autoscaling/v2
 kind: HorizontalPodAutoscaler
 metadata:
   name: feed-service
-  namespace: shany
+  namespace: video-platform
 spec:
   scaleTargetRef: { apiVersion: apps/v1, kind: Deployment, name: feed-service }
   minReplicas: 3
@@ -129,7 +129,7 @@ apiVersion: policy/v1
 kind: PodDisruptionBudget
 metadata:
   name: feed-service
-  namespace: shany
+  namespace: video-platform
 spec:
   minAvailable: 66%
   selector:
@@ -139,7 +139,7 @@ apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
   name: feed-service
-  namespace: shany
+  namespace: video-platform
 spec:
   podSelector:
     matchLabels: { app: feed-service }

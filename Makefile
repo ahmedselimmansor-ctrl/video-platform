@@ -6,10 +6,10 @@ SHELL := /bin/bash
 # applies on the next.
 .ONESHELL:
 
-PROJECT_ID ?= shany-dev
+PROJECT_ID ?= video-platform-dev
 REGION     ?= us-central1
 IMAGE_TAG  ?= $(shell git rev-parse --short HEAD 2>/dev/null || echo dev)
-REGISTRY   ?= $(REGION)-docker.pkg.dev/$(PROJECT_ID)/shany
+REGISTRY   ?= $(REGION)-docker.pkg.dev/$(PROJECT_ID)/video-platform
 
 GO_MODULES  := ./pkg/... ./upload-service/... ./transcode-service/... ./engagement-service/... ./feed-service/...
 GO_SERVICES := upload-service transcode-service engagement-service feed-service
@@ -24,7 +24,7 @@ PY_PACKAGES := services/recommendation-service services/search-service pipelines
 
 .PHONY: help
 help: ## Show this help
-	@awk 'BEGIN {FS = ":.*##"; printf "\nShany platform\n\nUsage:\n  make \033[36m<target>\033[0m\n"} \
+	@awk 'BEGIN {FS = ":.*##"; printf "\nVideo Platform\n\nUsage:\n  make \033[36m<target>\033[0m\n"} \
 		/^[a-zA-Z_0-9-]+:.*?##/ { printf "  \033[36m%-22s\033[0m %s\n", $$1, $$2 } \
 		/^##@/ { printf "\n\033[1m%s\033[0m\n", substr($$0, 5) }' $(MAKEFILE_LIST)
 
@@ -46,9 +46,9 @@ bootstrap: ## Install toolchains and dependencies for every service
 infra-up: ## Start the local dependency plane (Postgres, Redis, emulators, GCS)
 	docker compose -f deploy/docker-compose.yml up -d
 	@echo "Waiting for Postgres and Redis..."
-	@until docker compose -f deploy/docker-compose.yml exec -T postgres pg_isready -U shany >/dev/null 2>&1; do sleep 1; done
+	@until docker compose -f deploy/docker-compose.yml exec -T postgres pg_isready -U video_platform >/dev/null 2>&1; do sleep 1; done
 	@echo "Dependency plane ready."
-	@echo "  Postgres  localhost:5432   (shany/shany)"
+	@echo "  Postgres  localhost:5432   (video_platform/video_platform)"
 	@echo "  Redis     localhost:6379"
 	@echo "  Bigtable  localhost:8086   (emulator)"
 	@echo "  Pub/Sub   localhost:8087   (emulator)"
@@ -126,7 +126,7 @@ test-python: ## Run the Python test suites in a container
 	for dir in $(PY_PACKAGES); do \
 		echo "==> $$dir"; \
 		docker run --rm \
-			-v "$(PWD)/$$dir:/app" -v shany-pip-cache:/root/.cache/pip -w /app \
+			-v "$(PWD)/$$dir:/app" -v video-platform-pip-cache:/root/.cache/pip -w /app \
 			python:3.12-slim \
 			sh -c "pip install -q --retries 5 --timeout 60 -e '.[dev]' && python -m pytest tests -q"; \
 	done
@@ -254,9 +254,9 @@ migrate: ## Apply database migrations locally
 	for f in services/*/migrations/*.sql; do \
 		[ -e "$$f" ] || continue; \
 		svc=$$(echo $$f | cut -d/ -f2 | sed 's/-service//'); \
-		echo "==> $$f -> shany_$$svc"; \
+		echo "==> $$f -> video_platform_$$svc"; \
 		docker compose -f deploy/docker-compose.yml exec -T postgres \
-			psql -U shany -d shany_$$svc -v ON_ERROR_STOP=1 < $$f; \
+			psql -U video_platform -d video_platform_$$svc -v ON_ERROR_STOP=1 < $$f; \
 	done
 
 ##@ Operations

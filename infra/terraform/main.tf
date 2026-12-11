@@ -15,7 +15,7 @@ terraform {
   # State lives in GCS with object versioning enabled, which is the recovery
   # path for a corrupted or accidentally-deleted state file.
   backend "gcs" {
-    bucket = "shany-terraform-state"
+    bucket = "video-platform-terraform-state"
     prefix = "platform"
   }
 }
@@ -32,7 +32,7 @@ provider "google-beta" {
 
 locals {
   common_labels = {
-    platform    = "shany"
+    platform    = "video-platform"
     environment = var.environment
     managed_by  = "terraform"
   }
@@ -151,7 +151,7 @@ module "cdn" {
   gke_neg_name = module.gke.gateway_neg_name
   labels       = local.common_labels
 
-  signing_key_secret_id = module.secrets.secret_ids["shany-cdn-signing-key"]
+  signing_key_secret_id = module.secrets.secret_ids["video-platform-cdn-signing-key"]
   signing_key_version   = var.cdn_signing_key_version
 }
 
@@ -234,14 +234,14 @@ module "secrets" {
   # Least privilege, per secret. Each entry answers "which pods can read this
   # exact value", and anything absent from this map is readable by nothing.
   accessors = {
-    "shany-db-identity-url"       = [module.gke.service_account_emails["identity-service"]]
-    "shany-db-video-url"          = [module.gke.service_account_emails["video-service"]]
-    "shany-db-upload-url"         = [module.gke.service_account_emails["upload-service"]]
-    "shany-db-transcode-url"      = [module.gke.service_account_emails["transcode-service"]]
-    "shany-db-engagement-url"     = [module.gke.service_account_emails["engagement-service"]]
-    "shany-db-video-readonly-url" = [module.gke.service_account_emails["search-service"]]
+    "video-platform-db-identity-url"       = [module.gke.service_account_emails["identity-service"]]
+    "video-platform-db-video-url"          = [module.gke.service_account_emails["video-service"]]
+    "video-platform-db-upload-url"         = [module.gke.service_account_emails["upload-service"]]
+    "video-platform-db-transcode-url"      = [module.gke.service_account_emails["transcode-service"]]
+    "video-platform-db-engagement-url"     = [module.gke.service_account_emails["engagement-service"]]
+    "video-platform-db-video-readonly-url" = [module.gke.service_account_emails["search-service"]]
 
-    "shany-redis-url" = [
+    "video-platform-redis-url" = [
       module.gke.service_account_emails["api-gateway"],
       module.gke.service_account_emails["identity-service"],
       module.gke.service_account_emails["video-service"],
@@ -252,12 +252,12 @@ module "secrets" {
     # Only the issuer holds the private half. Everything else verifies against
     # the public key, which is what makes token forgery require compromising
     # identity-service specifically rather than any pod in the mesh.
-    "shany-signing-key-private-pem" = [module.gke.service_account_emails["identity-service"]]
-    "shany-signing-key-public-pem" = [
+    "video-platform-signing-key-private-pem" = [module.gke.service_account_emails["identity-service"]]
+    "video-platform-signing-key-public-pem" = [
       module.gke.service_account_emails["identity-service"],
       module.gke.service_account_emails["api-gateway"],
     ]
 
-    "shany-cdn-signing-key" = [module.gke.service_account_emails["video-service"]]
+    "video-platform-cdn-signing-key" = [module.gke.service_account_emails["video-service"]]
   }
 }

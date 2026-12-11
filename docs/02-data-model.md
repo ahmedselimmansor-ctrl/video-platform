@@ -16,7 +16,7 @@ the bottom of this section.
 ```sql
 CREATE TABLE users (
   user_id        STRING(36)  NOT NULL,   -- UUIDv4, random prefix ⇒ no write hotspot
-  handle         STRING(30)  NOT NULL,   -- @shany
+  handle         STRING(30)  NOT NULL,   -- @video-platform
   email          STRING(320) NOT NULL,
   email_verified BOOL        NOT NULL DEFAULT (false),
   display_name   STRING(100) NOT NULL,
@@ -73,8 +73,8 @@ CREATE TABLE videos (
   made_for_kids BOOL        NOT NULL DEFAULT (false),
 
   -- Media locations, filled in by transcode-service
-  source_object STRING(MAX),             -- gs://shany-uploads/...
-  hls_manifest  STRING(MAX),             -- gs://shany-media/{id}/master.m3u8
+  source_object STRING(MAX),             -- gs://video-platform-uploads/...
+  hls_manifest  STRING(MAX),             -- gs://video-platform-media/{id}/master.m3u8
   dash_manifest STRING(MAX),
   thumbnail_url STRING(MAX),
   renditions    ARRAY<STRING(20)>,       -- ['240p','360p',...]
@@ -302,7 +302,7 @@ viral video's writes from concentrating on one tablet.
 Streaming inserts via Dataflow from `engagement.view` and `engagement.reaction`.
 
 ```sql
-CREATE TABLE `shany.analytics.watch_events` (
+CREATE TABLE `video-platform-prod.video_platform_analytics_prod.watch_events` (
   event_id      STRING    NOT NULL,   -- client-generated; dedup key
   event_time    TIMESTAMP NOT NULL,   -- producer clock; decides the partition
   ingest_time   TIMESTAMP NOT NULL,   -- pipeline arrival; the gap is lateness

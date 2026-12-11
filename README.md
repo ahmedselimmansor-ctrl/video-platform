@@ -1,4 +1,4 @@
-# Shany — Social Media Video Platform
+# Video Platform
 
 A YouTube-scale video platform built as microservices on Google Cloud Platform.
 

@@ -13,12 +13,12 @@ import type { Request, Response } from 'express';
 
 import { POLICIES, PolicyName, TokenBucket } from './token-bucket';
 
-export const RATE_LIMIT_KEY = 'shany:rate-limit';
+export const RATE_LIMIT_KEY = 'video-platform:rate-limit';
 
 /** Applies a named policy to a route. Defaults to anonymous/authenticated by identity. */
 export const RateLimit = (policy: PolicyName) => SetMetadata(RATE_LIMIT_KEY, policy);
 
-export const SKIP_RATE_LIMIT_KEY = 'shany:skip-rate-limit';
+export const SKIP_RATE_LIMIT_KEY = 'video-platform:skip-rate-limit';
 export const SkipRateLimit = () => SetMetadata(SKIP_RATE_LIMIT_KEY, true);
 
 export const TOKEN_BUCKET = Symbol('TOKEN_BUCKET');
@@ -78,7 +78,7 @@ export class RateLimitGuard implements CanActivate {
 
       throw new HttpException(
         {
-          type: 'https://api.shany.app/errors/rate-limited',
+          type: 'https://api.video-platform.app/errors/rate-limited',
           title: 'Too many requests',
           status: HttpStatus.TOO_MANY_REQUESTS,
           detail: `Rate limit exceeded. Try again in ${retryAfterSeconds} seconds.`,

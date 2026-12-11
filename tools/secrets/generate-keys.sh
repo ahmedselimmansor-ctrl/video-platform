@@ -24,7 +24,7 @@ fi
 # Prefer /dev/shm so the private key never touches a physical disk. Falls back
 # to a normal temp dir where that is not available, in which case the shred on
 # exit is doing real work rather than being belt-and-braces.
-tmpdir=$(mktemp -d "${XDG_RUNTIME_DIR:-/dev/shm}/shany-keys.XXXXXX" 2>/dev/null) \
+tmpdir=$(mktemp -d "${XDG_RUNTIME_DIR:-/dev/shm}/video-platform-keys.XXXXXX" 2>/dev/null) \
   || tmpdir=$(mktemp -d)
 chmod 700 "$tmpdir"
 cleanup() {
@@ -63,8 +63,8 @@ openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 \
 openssl rsa -in "$tmpdir/private.pem" -pubout -out "$tmpdir/public.pem" 2>/dev/null
 chmod 600 "$tmpdir/private.pem" "$tmpdir/public.pem"
 
-add_version shany-signing-key-private-pem "$tmpdir/private.pem"
-add_version shany-signing-key-public-pem "$tmpdir/public.pem"
+add_version video-platform-signing-key-private-pem "$tmpdir/private.pem"
+add_version video-platform-signing-key-public-pem "$tmpdir/public.pem"
 
 echo "Generating Media CDN URL signing key..."
 # Media CDN signed requests use a 16-byte key, base64url-encoded without
@@ -73,7 +73,7 @@ echo "Generating Media CDN URL signing key..."
 openssl rand 16 | basenc --base64url | tr -d '=' | tr -d '\n' > "$tmpdir/cdn.key"
 chmod 600 "$tmpdir/cdn.key"
 
-add_version shany-cdn-signing-key "$tmpdir/cdn.key"
+add_version video-platform-cdn-signing-key "$tmpdir/cdn.key"
 
 cat <<MSG
 

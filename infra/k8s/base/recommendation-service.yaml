@@ -5,15 +5,15 @@ apiVersion: v1
 kind: ServiceAccount
 metadata:
   name: recommendation-service
-  namespace: shany
+  namespace: video-platform
   annotations:
-    iam.gke.io/gcp-service-account: shany-recommendation-service@PROJECT_ID.iam.gserviceaccount.com
+    iam.gke.io/gcp-service-account: video-platform-recommendation@PROJECT_ID.iam.gserviceaccount.com
 ---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: recommendation-service
-  namespace: shany
+  namespace: video-platform
   labels: { app: recommendation-service, tier: backend }
 spec:
   replicas: 2
@@ -39,14 +39,14 @@ spec:
             matchLabels: { app: recommendation-service }
       containers:
         - name: recommendation-service
-          image: us-central1-docker.pkg.dev/PROJECT_ID/shany/recommendation-service:latest
+          image: us-central1-docker.pkg.dev/PROJECT_ID/video-platform/recommendation-service:latest
           ports:
             - { name: http, containerPort: 8087 }
           env:
             - { name: HTTP_PORT, value: "8087" }
             - { name: LOG_FORMAT, value: json }
             - name: ENV
-              valueFrom: { configMapKeyRef: { name: shany-config, key: environment } }
+              valueFrom: { configMapKeyRef: { name: video-platform-config, key: environment } }
             - name: FEED_SERVICE_URL
               value: http://feed-service:8086
             - name: ENGAGEMENT_SERVICE_URL
@@ -61,12 +61,12 @@ spec:
             # seconds has no business behind a 200ms budget.
             - { name: WATCH_SIGNALS_ENABLED, value: "true" }
             - name: WATCH_SIGNALS_DATASET
-              valueFrom: { configMapKeyRef: { name: shany-config, key: analytics_dataset } }
+              valueFrom: { configMapKeyRef: { name: video-platform-config, key: analytics_dataset } }
             # Shared through Redis so N replicas cost one query rather than N,
             # and a restarting pod warms from the cache instead of ranking
             # blind until its first refresh returns.
             - name: REDIS_URL
-              valueFrom: { secretKeyRef: { name: shany-redis, key: url } }
+              valueFrom: { secretKeyRef: { name: video-platform-redis, key: url } }
           resources:
             requests: { cpu: 250m, memory: 512Mi }
             limits: { memory: 1Gi }
@@ -95,7 +95,7 @@ apiVersion: v1
 kind: Service
 metadata:
   name: recommendation-service
-  namespace: shany
+  namespace: video-platform
 spec:
   type: ClusterIP
   selector: { app: recommendation-service }
@@ -106,7 +106,7 @@ apiVersion: autoscaling/v2
 kind: HorizontalPodAutoscaler
 metadata:
   name: recommendation-service
-  namespace: shany
+  namespace: video-platform
 spec:
   scaleTargetRef: { apiVersion: apps/v1, kind: Deployment, name: recommendation-service }
   minReplicas: 2
@@ -132,7 +132,7 @@ apiVersion: policy/v1
 kind: PodDisruptionBudget
 metadata:
   name: recommendation-service
-  namespace: shany
+  namespace: video-platform
 spec:
   minAvailable: 66%
   selector:
@@ -142,7 +142,7 @@ apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
   name: recommendation-service
-  namespace: shany
+  namespace: video-platform
 spec:
   podSelector:
     matchLabels: { app: recommendation-service }

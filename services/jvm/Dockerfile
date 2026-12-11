@@ -29,8 +29,8 @@ FROM eclipse-temurin:21-jre-jammy
 ARG SERVICE
 ENV SERVICE=${SERVICE}
 
-RUN groupadd --system --gid 65532 shany && \
-    useradd --system --uid 65532 --gid shany --no-create-home shany
+RUN groupadd --system --gid 65532 videoplatform && \
+    useradd --system --uid 65532 --gid videoplatform --no-create-home videoplatform
 
 WORKDIR /app
 COPY --from=build /extracted/${SERVICE}/dependencies/ ./

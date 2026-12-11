@@ -11,7 +11,7 @@ import (
 
 	"cloud.google.com/go/pubsub"
 
-	"github.com/shany-app/shany/services/pkg/log"
+	"github.com/ahmedselimmansor-ctrl/video-platform/services/pkg/log"
 )
 
 // Publisher emits `user.subscribed`.

@@ -1,7 +1,7 @@
 [project]
-name = "shany-recommendation-service"
+name = "video-platform-recommendation-service"
 version = "1.0.0"
-description = "Candidate generation and ranking for the Shany home feed"
+description = "Candidate generation and ranking for the Video Platform home feed"
 requires-python = ">=3.12"
 
 dependencies = [

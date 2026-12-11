@@ -10,11 +10,11 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/shany-app/shany/services/pkg/log"
-	"github.com/shany-app/shany/services/pkg/retry"
-	"github.com/shany-app/shany/services/upload-service/internal/domain"
-	"github.com/shany-app/shany/services/upload-service/internal/repo"
-	"github.com/shany-app/shany/services/upload-service/internal/storage"
+	"github.com/ahmedselimmansor-ctrl/video-platform/services/pkg/log"
+	"github.com/ahmedselimmansor-ctrl/video-platform/services/pkg/retry"
+	"github.com/ahmedselimmansor-ctrl/video-platform/services/upload-service/internal/domain"
+	"github.com/ahmedselimmansor-ctrl/video-platform/services/upload-service/internal/repo"
+	"github.com/ahmedselimmansor-ctrl/video-platform/services/upload-service/internal/storage"
 )
 
 // Quotas bound how much a single user can start. They exist to stop one account
@@ -110,9 +110,9 @@ func (s *Service) Create(ctx context.Context, req CreateRequest) (*domain.Sessio
 			Metadata: map[string]string{
 				// transcode-service reads these back off the finalized object
 				// and refuses to process anything it cannot tie to a session.
-				"shany-session-id": session.SessionID,
-				"shany-video-id":   session.VideoID,
-				"shany-user-id":    session.UserID,
+				"video-platform-session-id": session.SessionID,
+				"video-platform-video-id":   session.VideoID,
+				"video-platform-user-id":    session.UserID,
 			},
 		})
 	})

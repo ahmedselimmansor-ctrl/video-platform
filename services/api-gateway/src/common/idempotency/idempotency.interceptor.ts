@@ -78,7 +78,7 @@ export class IdempotencyInterceptor implements NestInterceptor {
     if (existing === 'in_flight') {
       response.setHeader('Retry-After', '2');
       throw new ConflictException({
-        type: 'https://api.shany.app/errors/idempotency-in-flight',
+        type: 'https://api.video-platform.app/errors/idempotency-in-flight',
         title: 'Request already in progress',
         status: 409,
         detail: 'A request with this Idempotency-Key is still being processed.',
@@ -89,7 +89,7 @@ export class IdempotencyInterceptor implements NestInterceptor {
 
     if (existing === 'mismatch') {
       throw new ConflictException({
-        type: 'https://api.shany.app/errors/idempotency-key-reused',
+        type: 'https://api.video-platform.app/errors/idempotency-key-reused',
         title: 'Idempotency key reused',
         status: 409,
         detail:

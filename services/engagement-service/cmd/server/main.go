@@ -21,18 +21,18 @@ import (
 
 	"cloud.google.com/go/pubsub"
 
-	"github.com/shany-app/shany/services/engagement-service/internal/adapters"
-	"github.com/shany-app/shany/services/engagement-service/internal/comments"
-	"github.com/shany-app/shany/services/engagement-service/internal/rest"
-	"github.com/shany-app/shany/services/engagement-service/internal/rpc"
-	"github.com/shany-app/shany/services/engagement-service/internal/service"
-	"github.com/shany-app/shany/services/engagement-service/internal/store"
-	"github.com/shany-app/shany/services/pkg/config"
-	engagementv1 "github.com/shany-app/shany/services/pkg/gen/shany/engagement/v1"
-	"github.com/shany-app/shany/services/pkg/grpcx"
-	"github.com/shany-app/shany/services/pkg/httpx"
-	"github.com/shany-app/shany/services/pkg/log"
-	"github.com/shany-app/shany/services/pkg/metrics"
+	"github.com/ahmedselimmansor-ctrl/video-platform/services/engagement-service/internal/adapters"
+	"github.com/ahmedselimmansor-ctrl/video-platform/services/engagement-service/internal/comments"
+	"github.com/ahmedselimmansor-ctrl/video-platform/services/engagement-service/internal/rest"
+	"github.com/ahmedselimmansor-ctrl/video-platform/services/engagement-service/internal/rpc"
+	"github.com/ahmedselimmansor-ctrl/video-platform/services/engagement-service/internal/service"
+	"github.com/ahmedselimmansor-ctrl/video-platform/services/engagement-service/internal/store"
+	"github.com/ahmedselimmansor-ctrl/video-platform/services/pkg/config"
+	engagementv1 "github.com/ahmedselimmansor-ctrl/video-platform/services/pkg/gen/videoplatform/engagement/v1"
+	"github.com/ahmedselimmansor-ctrl/video-platform/services/pkg/grpcx"
+	"github.com/ahmedselimmansor-ctrl/video-platform/services/pkg/httpx"
+	"github.com/ahmedselimmansor-ctrl/video-platform/services/pkg/log"
+	"github.com/ahmedselimmansor-ctrl/video-platform/services/pkg/metrics"
 )
 
 func main() {

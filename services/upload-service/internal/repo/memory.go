@@ -6,7 +6,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/shany-app/shany/services/upload-service/internal/domain"
+	"github.com/ahmedselimmansor-ctrl/video-platform/services/upload-service/internal/domain"
 )
 
 // Memory is an in-process Repository for tests and `make dev` without a

@@ -10,10 +10,10 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/shany-app/shany/services/pkg/httpx"
-	"github.com/shany-app/shany/services/pkg/problem"
-	"github.com/shany-app/shany/services/upload-service/internal/domain"
-	"github.com/shany-app/shany/services/upload-service/internal/service"
+	"github.com/ahmedselimmansor-ctrl/video-platform/services/pkg/httpx"
+	"github.com/ahmedselimmansor-ctrl/video-platform/services/pkg/problem"
+	"github.com/ahmedselimmansor-ctrl/video-platform/services/upload-service/internal/domain"
+	"github.com/ahmedselimmansor-ctrl/video-platform/services/upload-service/internal/service"
 )
 
 type Handler struct {

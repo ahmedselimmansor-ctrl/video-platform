@@ -2,9 +2,9 @@ spring:
   application:
     name: identity-service
   datasource:
-    url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/shany_identity}
-    username: ${DATABASE_USER:shany}
-    password: ${DATABASE_PASSWORD:shany}
+    url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/video_platform_identity}
+    username: ${DATABASE_USER:video_platform}
+    password: ${DATABASE_PASSWORD:video_platform}
     hikari:
       # A bounded pool is backpressure: exceeding it fails fast rather than
       # queueing until the caller's deadline expires.
@@ -38,13 +38,13 @@ server:
     connection-timeout: 5s
     max-http-form-post-size: 256KB
 
-shany:
+videoplatform:
   token:
-    issuer: ${TOKEN_ISSUER:https://api.shany.app}
-    audience: ${TOKEN_AUDIENCE:shany-api}
+    issuer: ${TOKEN_ISSUER:https://api.video-platform.app}
+    audience: ${TOKEN_AUDIENCE:video-platform-api}
     access-token-ttl: ${ACCESS_TOKEN_TTL:15m}
     refresh-token-ttl: ${REFRESH_TOKEN_TTL:30d}
-    key-id: ${TOKEN_KEY_ID:shany-signing-key}
+    key-id: ${TOKEN_KEY_ID:video-platform-signing-key}
     # Injected from Secret Manager via Workload Identity. Absent locally, where
     # an ephemeral key pair is generated instead.
     private-key-pem: ${TOKEN_PRIVATE_KEY_PEM:}
@@ -73,7 +73,7 @@ management:
 logging:
   level:
     root: ${LOG_LEVEL:info}
-    app.shany: ${LOG_LEVEL:info}
+    app.videoplatform: ${LOG_LEVEL:info}
 
 ---
 spring:
@@ -88,4 +88,4 @@ spring:
 logging:
   level:
     root: warn
-    app.shany: info
+    app.videoplatform: info

@@ -14,8 +14,8 @@ COPY web/ ./
 
 # Baked into the client bundle at build time, so a change here needs a rebuild
 # rather than just a redeploy.
-ARG NEXT_PUBLIC_API_URL=https://api.shany.app
-ARG NEXT_PUBLIC_SITE_URL=https://shany.app
+ARG NEXT_PUBLIC_API_URL=https://api.video-platform.app
+ARG NEXT_PUBLIC_SITE_URL=https://video-platform.app
 ENV NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL} \
     NEXT_PUBLIC_SITE_URL=${NEXT_PUBLIC_SITE_URL} \
     NEXT_TELEMETRY_DISABLED=1

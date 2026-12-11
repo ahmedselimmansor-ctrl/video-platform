@@ -1,4 +1,4 @@
-module github.com/shany-app/shany/services/transcode-service
+module github.com/ahmedselimmansor-ctrl/video-platform/services/transcode-service
 
 go 1.25.0
 

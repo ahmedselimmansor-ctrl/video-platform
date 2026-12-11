@@ -9,7 +9,7 @@ const config: NextConfig = {
 
   images: {
     remotePatterns: [
-      { protocol: 'https', hostname: 'cdn.shany.app' },
+      { protocol: 'https', hostname: 'cdn.video-platform.app' },
       { protocol: 'https', hostname: 'storage.googleapis.com' },
       // The local MinIO/fake-GCS stand-in.
       { protocol: 'http', hostname: 'localhost', port: '9000' },
@@ -34,9 +34,9 @@ const config: NextConfig = {
               "default-src 'self'",
               "script-src 'self' 'unsafe-inline'",
               "style-src 'self' 'unsafe-inline'",
-              "img-src 'self' https://cdn.shany.app https://storage.googleapis.com data: blob:",
-              "media-src 'self' https://cdn.shany.app blob:",
-              "connect-src 'self' https://api.shany.app https://cdn.shany.app wss://api.shany.app",
+              "img-src 'self' https://cdn.video-platform.app https://storage.googleapis.com data: blob:",
+              "media-src 'self' https://cdn.video-platform.app blob:",
+              "connect-src 'self' https://api.video-platform.app https://cdn.video-platform.app wss://api.video-platform.app",
               "frame-ancestors 'none'",
               "base-uri 'self'",
               "form-action 'self'",

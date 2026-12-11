@@ -2,15 +2,15 @@ apiVersion: v1
 kind: ServiceAccount
 metadata:
   name: api-gateway
-  namespace: shany
+  namespace: video-platform
   annotations:
-    iam.gke.io/gcp-service-account: shany-api-gateway@PROJECT_ID.iam.gserviceaccount.com
+    iam.gke.io/gcp-service-account: video-platform-api-gateway@PROJECT_ID.iam.gserviceaccount.com
 ---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: api-gateway
-  namespace: shany
+  namespace: video-platform
   labels:
     app: api-gateway
 spec:
@@ -51,7 +51,7 @@ spec:
 
       containers:
         - name: api-gateway
-          image: us-central1-docker.pkg.dev/PROJECT_ID/shany/api-gateway:latest
+          image: us-central1-docker.pkg.dev/PROJECT_ID/video-platform/api-gateway:latest
 
           ports:
             - name: http
@@ -62,19 +62,19 @@ spec:
               value: "3000"
             - name: ENV
               valueFrom:
-                configMapKeyRef: { name: shany-config, key: environment }
+                configMapKeyRef: { name: video-platform-config, key: environment }
             - name: REDIS_URL
               valueFrom:
-                secretKeyRef: { name: shany-redis, key: url }
+                secretKeyRef: { name: video-platform-redis, key: url }
             - name: TOKEN_ISSUER
               valueFrom:
-                configMapKeyRef: { name: shany-config, key: token_issuer }
+                configMapKeyRef: { name: video-platform-config, key: token_issuer }
             - name: TOKEN_AUDIENCE
               valueFrom:
-                configMapKeyRef: { name: shany-config, key: token_audience }
+                configMapKeyRef: { name: video-platform-config, key: token_audience }
             - name: JWKS_URL
               valueFrom:
-                configMapKeyRef: { name: shany-config, key: jwks_url }
+                configMapKeyRef: { name: video-platform-config, key: jwks_url }
             - name: VIDEO_SERVICE_URL
               value: http://video-service:8082
             - name: UPLOAD_SERVICE_URL
@@ -92,7 +92,7 @@ spec:
               value: http://search-service:8088
             - name: CORS_ORIGINS
               valueFrom:
-                configMapKeyRef: { name: shany-config, key: cors_origins }
+                configMapKeyRef: { name: video-platform-config, key: cors_origins }
 
           resources:
             requests:
@@ -138,12 +138,12 @@ apiVersion: v1
 kind: Service
 metadata:
   name: api-gateway
-  namespace: shany
+  namespace: video-platform
   annotations:
     # A standalone NEG lets the load balancer send traffic straight to pods,
     # skipping the kube-proxy hop that a node-port Service would add to every
     # request.
-    cloud.google.com/neg: '{"exposed_ports": {"3000": {"name": "shany-gateway-neg"}}}'
+    cloud.google.com/neg: '{"exposed_ports": {"3000": {"name": "video-platform-gateway-neg"}}}'
     cloud.google.com/backend-config: '{"default": "api-gateway-backend"}'
 spec:
   type: ClusterIP
@@ -158,10 +158,10 @@ apiVersion: cloud.google.com/v1
 kind: BackendConfig
 metadata:
   name: api-gateway-backend
-  namespace: shany
+  namespace: video-platform
 spec:
   securityPolicy:
-    name: shany-prod-armor
+    name: video-platform-prod-armor
 
   healthCheck:
     type: HTTP
@@ -187,7 +187,7 @@ apiVersion: autoscaling/v2
 kind: HorizontalPodAutoscaler
 metadata:
   name: api-gateway
-  namespace: shany
+  namespace: video-platform
 spec:
   scaleTargetRef:
     apiVersion: apps/v1
@@ -231,7 +231,7 @@ apiVersion: policy/v1
 kind: PodDisruptionBudget
 metadata:
   name: api-gateway
-  namespace: shany
+  namespace: video-platform
 spec:
   minAvailable: 80%
   selector:
@@ -242,7 +242,7 @@ apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
   name: api-gateway
-  namespace: shany
+  namespace: video-platform
 spec:
   podSelector:
     matchLabels:
